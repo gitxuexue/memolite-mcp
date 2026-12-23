@@ -54,5 +54,5 @@ export class MemoryService {
   for(const r of rows){const v=await this.embedder.embed(r.content);if(!v){skipped++;break}if(this.repo.setEmbedding(r.id,r.revision,v,this.embedder.model))indexed++;else skipped++}
   return {indexed,skipped,remaining:this.repo.missingCount(this.embedder.model),embedding_status:this.embedder.status}
  }
- recent(){return this.repo.list({limit:50,offset:0,scope:'all',sortBy:'updated_at'}).filter(x=>x.importance>=3).slice(0,10)}
+ recent(){return this.repo.recent()}
 }

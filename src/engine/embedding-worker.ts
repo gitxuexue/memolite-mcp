@@ -5,7 +5,9 @@ if(!parentPort)throw new Error('Embedding worker requires parent');
 const port=parentPort;
 const {model,offline}=workerData as {model:string;offline:boolean};
 try{
- const {pipeline,env}=await import('@huggingface/transformers');
+ // Dynamic specifier allows builds and keyword-only installs without the optional dependency.
+ const packageName='@huggingface/transformers';
+ const {pipeline,env}=await import(packageName);
  env.allowRemoteModels=!offline;
  env.cacheDir=process.env.MEMOLITE_MODEL_CACHE??join(process.env.LOCALAPPDATA??homedir(),'.cache','memolite','models');
  const extractor=await pipeline('feature-extraction',model,{dtype:'q8',local_files_only:offline});

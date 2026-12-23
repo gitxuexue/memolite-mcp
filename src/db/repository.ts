@@ -59,5 +59,6 @@ export class Repository {
  missingCount(model:string):number{return (this.db.prepare("SELECT COUNT(*) n FROM memories WHERE embedding_model IS NULL OR embedding_model<>?").get(model) as {n:number}).n}
  missing(model:string,limit:number):Array<{id:string;content:string;revision:number}>{return this.db.prepare('SELECT id,content,revision FROM memories WHERE embedding_model IS NULL OR embedding_model<>? ORDER BY updated_at DESC,id LIMIT ?').all(model,limit) as Array<{id:string;content:string;revision:number}>}
  setEmbedding(id:string,revision:number,vec:Float32Array,model:string):boolean{return this.db.prepare('UPDATE memories SET embedding=?,embedding_model=?,embedding_dim=? WHERE id=? AND revision=?').run(encode(vec),model,vec.length,id,revision).changes===1}
+ recent():Memory[]{return (this.db.prepare("SELECT * FROM memories WHERE importance>=3 ORDER BY updated_at DESC,id LIMIT 10").all() as Row[]).map(publicRow)}
  exportRows():Memory[]{return (this.db.prepare('SELECT * FROM memories ORDER BY created_at,id').all() as Row[]).map(publicRow)}
 }
