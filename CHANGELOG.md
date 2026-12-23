@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.0
+
+- Transactional v3 migration; isolated project and shared global stores, global read-only mode, scoped backups, origin labels and lifecycle status.
+- Draft confirmation, soft deletion/restoration, explicit purge, contradiction proposals, and bounded graph pagination.
+- Deterministic lifecycle capture and managed project-context compilation, with explicit Claude Code hook installation.
+- Modular writable opt-in workbench with revision guards, graph filtering, themes and responsive layout.
+- Model-independent token and byte budgets, Unicode-safe disclosure, project-prior ranking and reproducible bilingual coding-memory evaluation.
+- Native AI SDK middleware, LangGraph BaseStore and Mastra integration examples; Python MCP examples.
+
 ## 2.0.2
 
 - Compare actual canonical directories for Git capture and hook installation, including Windows short-path aliases.

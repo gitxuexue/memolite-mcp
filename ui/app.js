@@ -1,7 +1,43 @@
 /** Same-origin workbench: no remote assets, no persisted authentication, no HTML injection. */
-const $ = (id) => document.getElementById(id);
+import {
+	$,
+	categories,
+	isRecord,
+	list,
+	records,
+	text,
+	finite,
+	count,
+	num,
+	date,
+	title,
+	category,
+	color,
+	idOf,
+	el,
+	svg,
+	clear,
+	visible,
+	empty,
+	tag,
+	dot,
+	metric,
+	details,
+} from "./dom.js";
+import {
+	normalizeGraph,
+	graphPath,
+	refreshGraphFilters,
+	renderGraph,
+	updateGraphZoom,
+} from "./graph.js";
+import { createCurator } from "./curate.js";
+import { initializeTheme } from "./theme.js";
 const state = {
 	stats: {},
+	capabilities: { writable: false, token_required: false },
+	graphPage: { total: 0, offset: 0, limit: 50 },
+	graphId: 0,
 	memories: [],
 	nodes: [],
 	edges: [],
@@ -15,98 +51,6 @@ const state = {
 	detailId: 0,
 	connected: false,
 };
-const categories = {
-	architecture: "#62e0cb",
-	pitfall: "#f7ab7b",
-	preference: "#b39df8",
-	convention: "#84baff",
-	general: "#9aadd2",
-};
-const palette = Object.values(categories);
-const fmt = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
-const integer = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
-const isRecord = (value) => value && typeof value === "object" && !Array.isArray(value);
-const list = (value) => (Array.isArray(value) ? value : []);
-const records = (value) => list(value).filter(isRecord);
-const text = (value, fallback = "—") =>
-	typeof value === "string" && value.trim() ? value : fallback;
-const finite = (value) => (typeof value === "number" && Number.isFinite(value) ? value : null);
-const count = (value) => (finite(value) === null ? "—" : integer.format(value));
-const num = (value) => (finite(value) === null ? "—" : fmt.format(value));
-const date = (value) => {
-	if (!value) return "—";
-	const d = new Date(value);
-	return Number.isFinite(d.valueOf())
-		? d.toLocaleDateString(undefined, {
-				month: "short",
-				day: "numeric",
-				year: "numeric",
-			})
-		: "—";
-};
-const title = (m) =>
-	text(m?.title, text(m?.content, "Untitled memory").split("\n")[0]).slice(0, 120);
-const category = (m) => text(m?.category, "general");
-const color = (name) =>
-	categories[name] ||
-	palette[[...String(name)].reduce((n, c) => n + c.charCodeAt(0), 0) % palette.length];
-const idOf = (m) => (typeof m?.id === "string" ? m.id : "");
-const el = (tag, cls, value) => {
-	const n = document.createElement(tag);
-	if (cls) n.className = cls;
-	if (value !== undefined) n.textContent = String(value);
-	return n;
-};
-const svg = (tag, attrs = {}) => {
-	const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
-	for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
-	return n;
-};
-const clear = (parent, ...children) => parent.replaceChildren(...children);
-const visible = (node, yes = true) => node.classList.toggle("hidden", !yes);
-const empty = (heading, description) => {
-	const e = el("div", "empty");
-	e.append(el("strong", "", heading), el("p", "", description));
-	return e;
-};
-const tag = (value) => el("span", "tag", value);
-const dot = (value) => {
-	const d = el("span", "category-dot");
-	d.style.backgroundColor = color(value);
-	d.setAttribute("aria-hidden", "true");
-	return d;
-};
-const metric = (heading, value, sub, symbol, status = false) => {
-	const m = el("article", "metric");
-	const h = el("div", "metric-top");
-	h.append(el("span", "metric-label", heading), el("span", "metric-symbol", symbol));
-	m.append(
-		h,
-		el("div", "metric-value" + (status ? " status" : ""), value),
-		el("div", "metric-sub", sub),
-	);
-	return m;
-};
-const details = (parent, pairs) =>
-	clear(parent, ...pairs.flatMap(([k, v]) => [el("dt", "", k), el("dd", "", v)]));
-function normalizeEdge(edge) {
-	const from = edge.from_id ?? edge.fromId ?? edge.source_id ?? edge.source ?? edge.from;
-	const to = edge.to_id ?? edge.toId ?? edge.target_id ?? edge.target ?? edge.to;
-	return {
-		from: typeof from === "string" ? from : idOf(from),
-		to: typeof to === "string" ? to : idOf(to),
-		relation: text(edge.relation ?? edge.type, "relates_to"),
-	};
-}
-function normalizeGraph(data) {
-	state.nodes = records(data?.nodes ?? data?.items ?? data?.memories)
-		.filter((m) => idOf(m))
-		.slice(0, 100);
-	state.edges = records(data?.edges)
-		.map(normalizeEdge)
-		.filter((e) => e.from && e.to)
-		.slice(0, 300);
-}
 function objectCounts(value) {
 	if (Array.isArray(value))
 		return value.flatMap((x) =>
@@ -122,14 +66,15 @@ function localCounts(data = state.memories) {
 	for (const m of data) map.set(category(m), (map.get(category(m)) ?? 0) + 1);
 	return [...map.entries()];
 }
-async function request(path, body) {
+async function request(path, body, method = body === undefined ? "GET" : "POST") {
 	// Never forward bearer tokens outside this explicitly same-origin /api route.
 	if (!path.startsWith("/api/")) throw new Error("Unexpected API route");
 	const headers = { Accept: "application/json" };
 	if (state.token) headers.Authorization = "Bearer " + state.token;
 	if (body !== undefined) headers["Content-Type"] = "application/json";
 	const response = await fetch(path, {
-		method: body === undefined ? "GET" : "POST",
+		method,
+		redirect: "error",
 		headers,
 		credentials: "same-origin",
 		cache: "no-store",
@@ -137,12 +82,17 @@ async function request(path, body) {
 		...(body === undefined ? {} : { body: JSON.stringify(body) }),
 		signal: AbortSignal.timeout(20_000),
 	});
-	if (!response.ok)
-		throw new Error(
+	if (!response.ok) {
+		const error = new Error(
 			response.status === 401 || response.status === 403
 				? "Authorization required. Enter the local server bearer token in connection settings."
-				: `Local API returned HTTP ${response.status}.`,
+				: response.status === 409
+					? "Revision conflict. Reload the record and reconcile changes; nothing was overwritten."
+					: `Local API returned HTTP ${response.status}.`,
 		);
+		error.status = response.status;
+		throw error;
+	}
 	const data = await response.json();
 	if (!isRecord(data) && !Array.isArray(data))
 		throw new Error("Unexpected response from local API.");
@@ -212,6 +162,8 @@ function renderMemoryButton(m, subtitle) {
 		),
 	);
 	const labels = el("span", "memory-labels");
+	if (m.status === "draft") labels.append(tag("draft"));
+	if (m.deleted_at != null) labels.append(tag("trashed"));
 	if (m.superseded_by) labels.append(tag("superseded"));
 	if (m.valid_until && new Date(m.valid_until).valueOf() < Date.now())
 		labels.append(tag("expired"));
@@ -253,148 +205,6 @@ function renderMemories() {
 	$("memory-count").textContent = state.connected
 		? `Showing ${Math.min(8, filtered.length)} of ${filtered.length} loaded record${filtered.length === 1 ? "" : "s"}${value ? " (filtered)" : ""}.`
 		: "Connect to the local API to see records.";
-}
-function refreshCategoryFilter() {
-	const select = $("category-filter"),
-		previous = select.value;
-	const values = [...new Set(state.nodes.map(category))].sort();
-	clear(select, el("option", "", "All categories"));
-	select.firstChild.value = "";
-	for (const c of values) {
-		const o = el("option", "", c);
-		o.value = c;
-		select.append(o);
-	}
-	if (values.includes(previous)) select.value = previous;
-}
-function positions(nodes) {
-	// Distribute by category around the centre; deterministic radial arrangement.
-	const groups = new Map();
-	for (const m of nodes) {
-		const k = category(m);
-		if (!groups.has(k)) groups.set(k, []);
-		groups.get(k).push(m);
-	}
-	const keys = [...groups.keys()],
-		output = new Map();
-	keys.forEach((k, g) => {
-		const items = groups.get(k);
-		const a = keys.length === 1 ? 0 : -Math.PI / 2 + (2 * Math.PI * g) / keys.length;
-		const cx = 360 + (keys.length === 1 ? 0 : 206 * Math.cos(a));
-		const cy = 200 + (keys.length === 1 ? 0 : 120 * Math.sin(a));
-		const spacing = keys.length === 1 ? 85 : 45;
-		items.forEach((m, i) => {
-			let x = cx,
-				y = cy;
-			if (items.length > 1) {
-				const angle = i * 2.3999632297 - Math.PI / 2;
-				const rad = Math.min(keys.length === 1 ? 145 : 85, spacing * Math.sqrt(i + 0.7));
-				x += Math.cos(angle) * rad;
-				y += Math.sin(angle) * rad * 0.69;
-			}
-			const id = idOf(m);
-			output.set(id, {
-				x: Math.round(Math.max(68, Math.min(652, x))),
-				y: Math.round(Math.max(38, Math.min(350, y))),
-				m,
-			});
-		});
-	});
-	return output;
-}
-function renderGraph() {
-	const filter = $("category-filter").value;
-	const nodes = state.nodes.filter((m) => !filter || category(m) === filter).slice(0, 64);
-	const loc = positions(nodes),
-		edges = state.edges.filter((e) => loc.has(e.from) && loc.has(e.to));
-	$("graph-count").textContent = `${nodes.length} nodes · ${edges.length} edges`;
-	const graph = $("graph");
-	const accessibleTitle = svg("title", { id: "graph-svg-title" });
-	accessibleTitle.textContent = "Interactive graph of memory relationships";
-	clear(graph, accessibleTitle);
-	const viewport = svg("g", {
-		transform: `translate(360 200) scale(${state.zoom}) translate(-360 -200)`,
-	});
-	for (const e of edges) {
-		const from = loc.get(e.from),
-			to = loc.get(e.to);
-		const line = svg("line", {
-			x1: from.x,
-			y1: from.y,
-			x2: to.x,
-			y2: to.y,
-			class: `graph-edge ${e.relation === "contradicts" ? "conflict" : e.relation === "supersedes" ? "supersedes" : ""}`,
-		});
-		const tip = svg("title");
-		tip.textContent = `${title(from.m)} — ${e.relation} → ${title(to.m)}`;
-		line.append(tip);
-		viewport.append(line);
-	}
-	for (const [id, point] of loc) {
-		const m = point.m,
-			c = category(m),
-			r = 13 + Math.max(0, Math.min(5, finite(m.importance) ?? 3)) * 1.5;
-		const group = svg("g", {
-			transform: `translate(${point.x} ${point.y})`,
-			class: "graph-node" + (id === state.active ? " active" : ""),
-			tabindex: 0,
-			role: "button",
-			"aria-label": `Inspect ${title(m)}, ${c}`,
-		});
-		const halo = svg("circle", { r: r + 5, class: "halo" });
-		const ring = svg("circle", {
-			r: r + 1,
-			fill: color(c),
-			"fill-opacity": ".12",
-			stroke: color(c),
-			"stroke-width": "1.4",
-		});
-		const centre = svg("circle", { r: 6, fill: color(c) });
-		const label = svg("text", { y: r + 17 });
-		const t = title(m);
-		label.textContent = t.length > 22 ? t.slice(0, 21) + "…" : t;
-		const tip = svg("title");
-		tip.textContent = t;
-		group.append(halo, ring, centre, label, tip);
-		const open = () => {
-			state.active = id;
-			renderGraph();
-			inspect(id, m);
-		};
-		group.addEventListener("click", open);
-		group.addEventListener("keydown", (e) => {
-			if (e.key === "Enter" || e.key === " ") {
-				e.preventDefault();
-				open();
-			}
-		});
-		viewport.append(group);
-	}
-	graph.append(viewport);
-	visible($("graph-empty"), !nodes.length);
-	if (!nodes.length) {
-		$("graph-empty").firstElementChild.textContent = filter
-			? "No nodes in this category"
-			: "No memories to visualize";
-	}
-	const legend = $("graph-legend");
-	clear(
-		legend,
-		...[...new Set(nodes.map(category))].sort().map((c) => {
-			const s = el("span", "");
-			const d = el("i");
-			d.style.backgroundColor = color(c);
-			s.append(d, document.createTextNode(c));
-			return s;
-		}),
-	);
-	if (edges.some((e) => e.relation === "contradicts")) {
-		const s = el("span", "");
-		const d = el("i");
-		d.style.backgroundColor = "#ff929b";
-		s.append(d, document.createTextNode("contradiction"));
-		legend.append(s);
-	}
 }
 function renderHygiene() {
 	const loaded = state.memories;
@@ -715,6 +525,7 @@ function renderInspector(data, fallback) {
 		["Namespace", text(m.namespace, "default")],
 		["Importance", count(m.importance)],
 		["Revision", count(m.revision)],
+		["Status", m.deleted_at != null ? "Trashed" : text(m.status, "active")],
 		["Updated", date(m.updated_at)],
 		["Estimated tokens", count(m.token_count)],
 		["Valid until", date(m.valid_until)],
@@ -754,6 +565,7 @@ function renderInspector(data, fallback) {
 		});
 	}
 	body.append(sec);
+	if (data?.memory || data?.record) curator.renderInspector(body, m, data);
 }
 async function inspect(id, fallback = {}) {
 	const dialog = $("inspector");
@@ -779,43 +591,67 @@ async function inspect(id, fallback = {}) {
 }
 async function refresh() {
 	const ticket = ++state.refreshId;
+	const graphTicket = ++state.graphId;
 	$("refresh").disabled = true;
 	const requests = [
 		request("/api/stats"),
 		request("/api/memories?limit=50"),
-		request("/api/graph"),
+		request(graphPath(state)),
 		request("/api/replay"),
+		request("/api/capabilities"),
 	];
 	const result = await Promise.allSettled(requests);
 	if (ticket !== state.refreshId) return;
 	$("refresh").disabled = false;
-	const [stats, memories, graph, replay] = result;
+	const [stats, memories, graph, replay, capabilities] = result;
 	if (stats.status === "fulfilled") state.stats = stats.value;
 	if (memories.status === "fulfilled")
 		state.memories = records(
 			memories.value.items ?? memories.value.memories ?? memories.value,
 		).filter((m) => idOf(m));
-	if (graph.status === "fulfilled") normalizeGraph(graph.value);
-	else if (memories.status === "fulfilled") {
+	if (graph.status === "fulfilled" && graphTicket === state.graphId)
+		normalizeGraph(state, graph.value);
+	else if (memories.status === "fulfilled" && graphTicket === state.graphId) {
 		state.nodes = state.memories;
 		state.edges = [];
 	}
 	if (replay.status === "fulfilled") state.replay = replay.value;
-	const firstError = result.find((r) => r.status === "rejected");
+	state.capabilities =
+		capabilities.status === "fulfilled"
+			? capabilities.value
+			: { writable: false, token_required: false };
+	const firstError = result.slice(0, 4).find((r) => r.status === "rejected");
 	status(stats.status === "fulfilled", firstError ? errorMessage(firstError.reason) : "");
-	refreshCategoryFilter();
+	curator.updateMode();
+	refreshGraphFilters(state);
 	renderStats();
 	renderMemories();
-	renderGraph();
+	renderGraph(state, inspect);
+}
+async function refreshGraph(reset = false) {
+	if (reset) state.graphPage.offset = 0;
+	const ticket = ++state.graphId;
+	$("graph-error").textContent = "Loading graph…";
+	try {
+		const data = await request(graphPath(state));
+		if (ticket !== state.graphId) return;
+		normalizeGraph(state, data);
+		refreshGraphFilters(state);
+		$("graph-error").textContent = "";
+		renderGraph(state, inspect);
+	} catch (error) {
+		if (ticket === state.graphId) $("graph-error").textContent = errorMessage(error);
+	}
 }
 function selectView(view) {
-	if (!["overview", "search", "hygiene", "replay"].includes(view)) view = "overview";
+	if (!["overview", "search", "hygiene", "replay", "curate"].includes(view)) view = "overview";
 	state.view = view;
 	const names = {
 		overview: "Overview",
 		search: "Search X-Ray",
 		hygiene: "Memory hygiene",
 		replay: "Replay",
+		curate: "Curate",
 	};
 	for (const node of document.querySelectorAll(".view")) visible(node, node.id === view);
 	for (const node of document.querySelectorAll("[data-view]")) {
@@ -826,6 +662,7 @@ function selectView(view) {
 	}
 	$("crumb").textContent = names[view];
 	if (location.hash.slice(1) !== view) history.replaceState(null, "", "#" + view);
+	if (view === "curate") curator.load();
 }
 document.querySelectorAll("[data-view]").forEach((button) => {
 	button.addEventListener("click", () => selectView(button.dataset.view));
@@ -837,24 +674,39 @@ $("error-retry").addEventListener("click", () => {
 	else refresh();
 });
 $("memory-filter").addEventListener("input", renderMemories);
-$("category-filter").addEventListener("change", renderGraph);
+$("graph-filter-form").addEventListener("submit", (e) => {
+	e.preventDefault();
+	refreshGraph(true);
+});
+for (const id of ["category-filter", "graph-scope", "graph-page-size"])
+	$(id).addEventListener("change", () => refreshGraph(true));
+$("graph-prev").addEventListener("click", () => {
+	state.graphPage.offset = Math.max(0, state.graphPage.offset - state.graphPage.limit);
+	refreshGraph();
+});
+$("graph-next").addEventListener("click", () => {
+	state.graphPage.offset += state.graphPage.limit;
+	refreshGraph();
+});
 $("zoom-in").addEventListener("click", () => {
-	state.zoom = Math.min(2, state.zoom + 0.2);
-	renderGraph();
+	state.zoom = Math.min(8, state.zoom + (state.zoom > 2 ? 0.5 : 0.2));
+	updateGraphZoom(state);
 });
 $("zoom-out").addEventListener("click", () => {
-	state.zoom = Math.max(0.6, state.zoom - 0.2);
-	renderGraph();
+	state.zoom = Math.max(0.6, state.zoom - (state.zoom > 2 ? 0.5 : 0.2));
+	updateGraphZoom(state);
 });
 $("zoom-reset").addEventListener("click", () => {
 	state.zoom = 1;
-	renderGraph();
+	state.pan = { x: 0, y: 0 };
+	updateGraphZoom(state);
 });
 $("auth-open").addEventListener("click", () => $("auth-dialog").showModal());
 $("auth-cancel").addEventListener("click", () => $("auth-dialog").close());
 $("auth-form").addEventListener("submit", (e) => {
 	e.preventDefault();
 	state.token = $("auth-token").value.trim();
+	curator.clearAuthorization();
 	$("auth-token").value = "";
 	$("auth-dialog").close();
 	refresh();
@@ -907,8 +759,10 @@ $("copy-replay").addEventListener("click", async () => {
 		$("replay-status").textContent = "Clipboard unavailable in this browser.";
 	}
 });
+const curator = createCurator({ state, request, inspect, refresh, errorMessage });
+initializeTheme();
 selectView(location.hash.slice(1));
 renderStats();
 renderMemories();
-renderGraph();
+renderGraph(state, inspect);
 refresh();

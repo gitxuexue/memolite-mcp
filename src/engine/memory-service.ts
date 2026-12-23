@@ -5,6 +5,8 @@ import {
 	SearchSchema,
 	UpdateSchema,
 	ListSchema,
+	GraphSchema,
+	RevisionSchema,
 	GetSchema,
 	ContextSchema,
 	LinkSchema,
@@ -18,7 +20,19 @@ import { redactInput } from "../plugins/secret-redactor.js";
 import type { StoragePort, SessionInput } from "../ports/storage.js";
 import type { Embedder } from "./embedder.js";
 import { rankMemories } from "./ranking.js";
-import { budgeted, estimatedTokens, budgetUnits } from "./disclosure.js";
+import {
+	budgeted,
+	estimatedTokens,
+	budgetUnits,
+	fitsBudget,
+	maxBytesForTokens,
+	semanticPrefix,
+} from "./disclosure.js";
+import {
+	conflictSuggestion,
+	hasNumericDifference,
+	hasPolarityDifference,
+} from "../plugins/contradiction-guard.js";
 import {
 	buildMarkdownExport,
 	readMarkdownImport,
@@ -26,17 +40,18 @@ import {
 	writeMarkdownExport,
 } from "../ingestion/markdown-sync.js";
 
-const numbers = (text: string) =>
-	Array.from(text.matchAll(/\b\d+(?:\.\d+)?\b/g), (match) => match[0]).join("|");
-const negation = (text: string) =>
-	/\b(no|not|never|mustn't|don't|cannot|avoid)\b|不应|不要|禁止|不得|不能|无需|未能/i.test(text);
 const cleanTags = (tags: string[]) => [...new Set(tags)].slice(0, 10);
 const titleOf = (memory: Memory) => memory.title || memory.content.split("\n")[0]!.slice(0, 80);
 const visible = (m: Memory, filter: Filter, now = Date.now()) =>
 	(!filter.category || filter.category === m.category) &&
 	(!filter.scope || filter.scope === "all" || filter.scope === m.scope) &&
 	(!filter.namespace || filter.namespace === (m.namespace ?? "default")) &&
-	(filter.include_deleted || m.deleted_at == null) &&
+	(filter.origin === undefined || m.origin === filter.origin) &&
+	(filter.deleted_only ? m.deleted_at != null : filter.include_deleted || m.deleted_at == null) &&
+	(filter.status === "all" ||
+		(filter.status
+			? (m.status ?? "active") === filter.status
+			: filter.include_drafts || filter.deleted_only || (m.status ?? "active") === "active")) &&
 	(filter.include_superseded || !m.superseded_by) &&
 	(filter.include_expired ||
 		((m.valid_until == null || m.valid_until > now) &&
@@ -85,7 +100,7 @@ export class MemoryService {
 				memory: exact,
 				warnings: hygiene.warnings,
 			};
-		const vector = await this.embedder.embed(input.content);
+		const vector = input.status === "draft" ? null : await this.embedder.embed(input.content);
 		return this.storage.transaction(() => {
 			const again = this.storage.deduplicate(input);
 			if (again)
@@ -96,7 +111,7 @@ export class MemoryService {
 					memory: again,
 					warnings: hygiene.warnings,
 				};
-			const hit = vector
+			const hits = vector
 				? this.storage.semantic(
 						vector,
 						this.embedder.model,
@@ -105,10 +120,33 @@ export class MemoryService {
 							scope: input.scope,
 							namespace: input.namespace ?? "default",
 						},
-						1,
-					)[0]
-				: undefined;
-			if (hit && hit.similarity >= this.mergeThreshold) {
+						5,
+					)
+				: [];
+			const hit = hits[0];
+			const lexicalCandidates = this.storage.keyword(
+				input.content.slice(0, 1000),
+				{ category: input.category, scope: input.scope, namespace: input.namespace ?? "default" },
+				5,
+			);
+			const candidateRecords = this.storage.getByIds([
+				...new Set([...hits.map((h) => h.id), ...lexicalCandidates]),
+			]);
+			const suggested_links = candidateRecords.flatMap((prior) => {
+				const sem = hits.find((h) => h.id === prior.id)?.similarity;
+				const lexical = overlap(input.content, prior.content);
+				const comparable = sem ?? (lexical >= 0.55 ? 0.8 : 0);
+				const proposed = conflictSuggestion(input.content, prior, comparable);
+				return proposed
+					? [{ ...proposed, method: sem === undefined ? "lexical" : "semantic" }]
+					: [];
+			});
+			if (
+				input.status !== "draft" &&
+				hit &&
+				hit.similarity >= this.mergeThreshold &&
+				!suggested_links.length
+			) {
 				const prior = this.storage.get(hit.id);
 				if (
 					prior &&
@@ -119,8 +157,8 @@ export class MemoryService {
 					!input.valid_from &&
 					!input.valid_until &&
 					overlap(prior.content, input.content) >= 0.75 &&
-					negation(prior.content) === negation(input.content) &&
-					numbers(prior.content) === numbers(input.content)
+					!hasPolarityDifference(prior.content, input.content) &&
+					!hasNumericDifference(prior.content, input.content)
 				) {
 					const memory = this.storage.update(
 						{
@@ -147,9 +185,10 @@ export class MemoryService {
 				action: "created" as const,
 				message: "Memory stored locally.",
 				memory,
+				suggested_links,
 				warnings: hygiene.warnings,
 			};
-		});
+		}, input.scope);
 	}
 
 	async search(raw: unknown) {
@@ -162,7 +201,20 @@ export class MemoryService {
 			: [];
 		const seedIds = [...new Set([...keyword, ...semantic.map((hit) => hit.id)])];
 		// Graph traversal is opt-in through context or has a graph in this database. One bounded query, not N+1.
-		const graph = seedIds.length ? this.storage.graphNeighbors(seedIds.slice(0, 8), 2, 20) : [];
+		const graph = seedIds.length
+			? this.storage.graphNeighbors(seedIds.slice(0, 8), 2, 20, {
+					scope: query.scope,
+					origin: query.origin,
+					category: query.category,
+					namespace: query.namespace,
+					include_superseded: query.include_superseded,
+					include_expired: query.include_expired,
+					include_deleted: query.include_deleted,
+					include_drafts: query.include_drafts,
+					status: query.status,
+					deleted_only: query.deleted_only,
+				})
+			: [];
 		const rows = this.storage
 			.getByIds([...seedIds, ...graph.map((hit) => hit.id)])
 			.filter((row) => visible(row, query));
@@ -179,6 +231,9 @@ export class MemoryService {
 			title: hit.title.slice(0, 65),
 			category: hit.category,
 			namespace: hit.namespace ?? "default",
+			scope: hit.scope,
+			origin: hit.origin ?? hit.scope,
+			status: hit.status ?? "active",
 			tags: hit.tags.slice(0, 4),
 			importance: hit.importance,
 			updated_at: hit.updated_at,
@@ -187,9 +242,22 @@ export class MemoryService {
 			token_count: hit.token_count ?? estimatedTokens(hit.content),
 		}));
 		const standard = full.map((hit) => ({
-			...hit,
-			content: hit.content.slice(0, 220),
-			content_truncated: hit.content.length > 220,
+			id: hit.id,
+			title: hit.title,
+			namespace: hit.namespace ?? "default",
+			category: hit.category,
+			scope: hit.scope,
+			origin: hit.origin ?? hit.scope,
+			status: hit.status ?? "active",
+			importance: hit.importance,
+			revision: hit.revision,
+			tags: hit.tags.slice(0, 6),
+			updated_at: hit.updated_at,
+			score: hit.score,
+			score_breakdown: hit.score_breakdown,
+			match: hit.match,
+			content: semanticPrefix(hit.content, 120),
+			content_truncated: Array.from(hit.content).length > 120,
 		}));
 		const selected =
 			query.detail === "compact" ? compact : query.detail === "standard" ? standard : full;
@@ -214,6 +282,7 @@ export class MemoryService {
 				saved_tokens: saved,
 				max_tokens: query.max_tokens,
 				budget_units: result.budget_units,
+				max_bytes: result.max_bytes,
 				truncated: result.truncated,
 				estimate_only: true,
 			},
@@ -250,8 +319,26 @@ export class MemoryService {
 			warnings: hygiene.warnings,
 		};
 	}
-	delete(id: string) {
-		return { deleted: this.storage.delete(Id.parse(id)), id };
+	delete(id: string, expectedRevision?: number) {
+		const parsed = RevisionSchema.parse({ id, expected_revision: expectedRevision });
+		return { deleted: this.storage.softDelete(parsed.id, parsed.expected_revision), id: parsed.id };
+	}
+	restore(id: string, expectedRevision?: number) {
+		const parsed = RevisionSchema.parse({ id, expected_revision: expectedRevision });
+		return { restored: this.storage.restore(parsed.id, parsed.expected_revision), id: parsed.id };
+	}
+	purge(id: string, expectedRevision?: number) {
+		const parsed = RevisionSchema.parse({ id, expected_revision: expectedRevision });
+		return { purged: this.storage.purge(parsed.id, parsed.expected_revision), id: parsed.id };
+	}
+	confirmDraft(id: string, expectedRevision?: number) {
+		const parsed = RevisionSchema.parse({ id, expected_revision: expectedRevision });
+		const memory = this.storage.get(parsed.id);
+		if (!memory || memory.status !== "draft" || memory.deleted_at != null)
+			throw Error("Active draft not found");
+		return {
+			memory: this.storage.confirmDraft(parsed.id, parsed.expected_revision ?? memory.revision),
+		};
 	}
 	history(id: string) {
 		return { id: Id.parse(id), revisions: this.storage.history(id) };
@@ -261,30 +348,34 @@ export class MemoryService {
 	}
 	list(raw: unknown) {
 		const query = ListSchema.parse(raw);
-		return { items: this.storage.list(query), offset: query.offset, limit: query.limit };
+		return {
+			items: this.storage.list(query),
+			offset: query.offset,
+			limit: query.limit,
+			total: this.storage.count(query),
+		};
 	}
 	get(raw: unknown) {
 		const query = GetSchema.parse(raw);
-		const rows = this.storage.getByIds(query.ids);
+		const rows = this.storage
+			.getByIds(query.ids)
+			.filter((row) => row.deleted_at == null && (row.status ?? "active") === "active");
 		const items: Array<Memory & { content_truncated?: boolean }> = [];
+		const maxBytes = maxBytesForTokens(query.max_tokens);
 		for (const row of rows) {
 			let item = { ...row, content_truncated: false };
-			if (budgetUnits([...items, item]) > query.max_tokens) {
-				let low = 0;
-				let high = row.content.length;
+			if (!fitsBudget([...items, item], query.max_tokens, maxBytes)) {
+				const points = Array.from(row.content);
+				let low = 0,
+					high = points.length;
 				while (low < high) {
 					const mid = Math.ceil((low + high) / 2);
-					if (
-						budgetUnits([
-							...items,
-							{ ...row, content: row.content.slice(0, mid), content_truncated: true },
-						]) <= query.max_tokens
-					)
-						low = mid;
+					const trial = { ...row, content: points.slice(0, mid).join(""), content_truncated: true };
+					if (fitsBudget([...items, trial], query.max_tokens, maxBytes)) low = mid;
 					else high = mid - 1;
 				}
-				item = { ...row, content: row.content.slice(0, low), content_truncated: true };
-				if (budgetUnits([...items, item]) > query.max_tokens) break;
+				item = { ...row, content: semanticPrefix(row.content, low), content_truncated: true };
+				if (!fitsBudget([...items, item], query.max_tokens, maxBytes)) break;
 			}
 			items.push(item);
 		}
@@ -294,13 +385,29 @@ export class MemoryService {
 				estimated_tokens: estimatedTokens(items),
 				max_tokens: query.max_tokens,
 				budget_units: budgetUnits(items),
-				truncated: items.length < rows.length || items.some((item) => item.content_truncated),
+				max_bytes: maxBytes,
+				truncated: items.length < rows.length || items.some((i) => i.content_truncated),
 				estimate_only: true,
 			},
 		};
 	}
 	context(raw: unknown) {
 		const query = ContextSchema.parse(raw);
+		const target = this.storage.get(query.id);
+		if (!target || target.deleted_at != null || (target.status ?? "active") !== "active")
+			return {
+				neighbors: [],
+				timeline: [],
+				edges: [],
+				token_budget: {
+					estimated_tokens: 0,
+					max_tokens: query.max_tokens,
+					budget_units: 0,
+					max_bytes: maxBytesForTokens(query.max_tokens),
+					truncated: false,
+					estimate_only: true,
+				},
+			};
 		const context = this.storage.context(query.id, query.limit);
 		const toSummary = (m: Memory) => ({
 			id: m.id,
@@ -308,10 +415,18 @@ export class MemoryService {
 			category: m.category,
 			updated_at: m.updated_at,
 			superseded_by: m.superseded_by ?? null,
+			scope: m.scope,
+			origin: m.origin ?? m.scope,
+			namespace: m.namespace ?? "default",
+			status: m.status ?? "active",
 		});
 		const combined = [
-			...context.neighbors.map((memory) => ({ kind: "neighbor", ...toSummary(memory) })),
-			...context.timeline.map((memory) => ({ kind: "timeline", ...toSummary(memory) })),
+			...context.neighbors
+				.filter((m) => m.deleted_at == null && (m.status ?? "active") === "active")
+				.map((memory) => ({ kind: "neighbor", ...toSummary(memory) })),
+			...context.timeline
+				.filter((m) => m.deleted_at == null && (m.status ?? "active") === "active")
+				.map((memory) => ({ kind: "timeline", ...toSummary(memory) })),
 		];
 		const result = budgeted(combined, Math.floor(query.max_tokens * 0.75));
 		const ids = new Set([query.id, ...result.items.map((item) => item.id)]);
@@ -326,6 +441,7 @@ export class MemoryService {
 			token_budget: {
 				estimated_tokens: result.estimated_tokens + edges.estimated_tokens,
 				budget_units: result.budget_units + edges.budget_units,
+				max_bytes: maxBytesForTokens(query.max_tokens),
 				max_tokens: query.max_tokens,
 				truncated: result.truncated || edges.truncated,
 				estimate_only: true,
@@ -338,17 +454,13 @@ export class MemoryService {
 			? { deleted: this.storage.unlink(input.from_id, input.to_id, input.relation) }
 			: { edge: this.storage.link(input.from_id, input.to_id, input.relation) };
 	}
-	graph() {
-		const nodes = this.storage.list(
-			ListSchema.parse({ limit: 50, include_superseded: true, include_expired: true }),
-		);
-		return {
-			nodes,
-			edges: this.storage.edges(
-				nodes.map((m) => m.id),
-				200,
-			),
-		};
+	graph(raw: unknown = {}) {
+		const query = GraphSchema.parse({
+			include_superseded: true,
+			include_expired: true,
+			...(raw as object),
+		});
+		return this.storage.graphList(query);
 	}
 	session(raw: unknown) {
 		const { value, warnings } = redactInput(raw);
@@ -396,14 +508,14 @@ export class MemoryService {
 	}
 	export() {
 		return {
-			format: "memolite-export-v2",
+			format: "memolite-export-v3",
 			memories: this.storage.exportRows(),
 			edges: this.storage.edges(undefined, 5000),
 			sessions: this.storage.sessions(1000),
 		};
 	}
-	backup(path: string) {
-		return this.storage.backup(path);
+	backup(path: string, scope?: "project" | "global") {
+		return this.storage.backup(path, scope);
 	}
 	async reindex(limit: number) {
 		const rows = this.storage.missing(this.embedder.model, limit);
@@ -429,7 +541,7 @@ export class MemoryService {
 	async syncExport(root: string, minImportance = 4, replaceExisting = false) {
 		const data = this.export();
 		const result = buildMarkdownExport(
-			data.memories,
+			data.memories.filter((m) => (m.status ?? "active") === "active"),
 			data.edges.map((e) => ({ from_id: e.from_id, to_id: e.to_id, type: e.relation })),
 			{ minImportance },
 		);
@@ -450,6 +562,8 @@ export class MemoryService {
 		if (plan.conflicts.length) throw new Error("Sync conflicts; no changes made");
 		return this.storage.transaction(() => {
 			for (const memory of plan.create) {
+				if (memory.scope !== "project")
+					throw Error("Only project records may be imported through Git Markdown");
 				const clean = StoreSchema.parse(
 					redactInput(
 						Object.fromEntries(Object.entries(memory).filter(([, value]) => value !== null)),
@@ -467,6 +581,6 @@ export class MemoryService {
 				edges: plan.edges.length,
 				applied: true,
 			};
-		});
+		}, "project");
 	}
 }

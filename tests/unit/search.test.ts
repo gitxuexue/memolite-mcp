@@ -1,6 +1,7 @@
 import { it, expect } from "vitest";
 import { safeMatch, tokens, overlap } from "../../src/utils/fts-sanitize.js";
-import { fuse } from "../../src/engine/search.js";
+import { rankMemories } from "../../src/engine/ranking.js";
+import type { Memory } from "../../src/types.js";
 it("sanitizes syntactically dangerous code queries", () => {
 	for (const q of [
 		"C++",
@@ -17,17 +18,42 @@ it("sanitizes syntactically dangerous code queries", () => {
 	expect(tokens("数据库连接")).toContain("数据库");
 });
 it("ranks common keyword and semantic candidates higher", () => {
-	const x = fuse(
+	const now = Date.now();
+	const memory = (id: string, importance = 3, origin?: "project" | "global"): Memory => ({
+		id,
+		content: id,
+		category: "general",
+		scope: origin ?? "project",
+		tags: [],
+		importance,
+		created_at: now,
+		updated_at: now,
+		last_accessed_at: now,
+		access_count: 0,
+		revision: 1,
+		origin,
+	});
+	const records = new Map([
+		["a", memory("a")],
+		["b", memory("b")],
+		["c", memory("c")],
+	]);
+	const ranks = rankMemories(
 		["a", "b"],
 		[
 			{ id: "b", similarity: 0.9 },
 			{ id: "c", similarity: 0.8 },
 		],
-		() => 3,
+		[],
+		records,
+		now,
 	);
-	expect(x[0]!.id).toBe("b");
-	expect(x[0]!.score).toBeCloseTo(0.5 / 62 + 0.5 / 61);
-	expect(fuse(["a"], [], () => 3)[0]!.score).toBeCloseTo(1 / 61);
-	expect(fuse([], [{ id: "a", similarity: 1 }], () => 5)[0]!.score).toBeCloseTo(1.1 / 61);
+	expect(ranks[0]?.id).toBe("b");
+	expect(ranks[0]?.score).toBeCloseTo(0.5 / 0.9 / 62 + 0.4 / 0.9 / 61);
+	const local = new Map([
+		["a", memory("a", 3, "project")],
+		["b", memory("b", 3, "global")],
+	]);
+	expect(rankMemories(["b", "a"], [], [], local, now)[0]?.id).toBe("a");
 	expect(overlap("cache one", "cache two")).toBeCloseTo(1 / 3);
 });

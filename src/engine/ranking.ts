@@ -33,11 +33,13 @@ export function rankMemories(
 			const decay_factor = 0.65 + 0.35 * 2 ** (-days / halfLifeDays);
 			const importance_factor = 1 + 0.08 * (memory.importance - 3);
 			const confidence = memory.confidence ?? 1;
+			const project_factor = memory.origin === "project" ? 1.08 : 1;
 			const score =
 				(keyword_score + vector_score + graph_boost) *
 				decay_factor *
 				importance_factor *
-				confidence;
+				confidence *
+				project_factor;
 			return {
 				...memory,
 				score,
@@ -53,6 +55,7 @@ export function rankMemories(
 					decay_factor,
 					importance_factor,
 					confidence,
+					project_factor,
 					weights: { keyword: weights[0], vector: weights[1], graph: weights[2] },
 				},
 			};

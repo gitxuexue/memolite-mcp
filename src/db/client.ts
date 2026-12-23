@@ -5,7 +5,7 @@ import { dirname, resolve, join } from "node:path";
 import { createHash } from "node:crypto";
 import { lexicalText } from "../utils/fts-sanitize.js";
 
-export const SCHEMA = 2;
+export const SCHEMA = 3;
 
 /** A portable, deliberately conservative approximation; not a model-specific tokenizer. */
 export function estimateTokens(text: string): number {
@@ -40,9 +40,13 @@ export function defaultPath(cwd = process.cwd()): string {
 			homedir(),
 			".memolite",
 			"projects",
-			createHash("sha256").update(resolve(cwd)).digest("hex").slice(0, 24) + ".db",
+			`${createHash("sha256").update(resolve(cwd)).digest("hex").slice(0, 24)}.db`,
 		);
 	}
+}
+
+export function globalDefaultPath(home = homedir()): string {
+	return join(home, ".memolite", "global.db");
 }
 
 const memoryColumns = `
@@ -58,12 +62,14 @@ const memoryColumns = `
   valid_from INTEGER,valid_until INTEGER,superseded_by TEXT REFERENCES memories(id) ON DELETE SET NULL,
   deleted_at INTEGER,confidence REAL NOT NULL DEFAULT 1 CHECK(confidence BETWEEN 0 AND 1),
   file_path TEXT,git_commit TEXT,source_ref TEXT,
-  CHECK(valid_from IS NULL OR valid_until IS NULL OR valid_from <= valid_until),
-  UNIQUE(namespace,scope,category,hash)
+  status TEXT NOT NULL DEFAULT 'active' CHECK(status IN('draft','active')),
+  CHECK(valid_from IS NULL OR valid_until IS NULL OR valid_from <= valid_until)
 `;
 
 function createIndexesAndGraph(db: Database.Database): void {
 	db.exec(`
+CREATE UNIQUE INDEX IF NOT EXISTS idx_memory_live_dedupe ON memories(namespace,scope,category,hash,status) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_memory_status ON memories(status,deleted_at);
 CREATE INDEX IF NOT EXISTS idx_category_scope ON memories(category,scope);
 CREATE INDEX IF NOT EXISTS idx_updated ON memories(updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_model ON memories(embedding_model,embedding_dim);
@@ -112,9 +118,10 @@ INSERT INTO memories_fts(memories_fts) VALUES('rebuild');
 }
 
 /**
- * v1 to v2 is a transactional table rebuild because the v1 UNIQUE constraint
- * lacked namespace. Rowids, historical JSON, embeddings and timestamps survive
- * byte-for-byte; lexical metadata is regenerated with the v2 code tokenizer.
+ * v1/v2 to v3 rebuilds the memories table transactionally to replace its
+ * legacy UNIQUE constraint with draft-aware live uniqueness. Rowids, historical
+ * JSON, embeddings, edges, sessions and timestamps survive byte-for-byte.
+ * Lexical metadata is regenerated only for v1.
  */
 function migrate(db: Database.Database): void {
 	const version = db.pragma("user_version", { simple: true }) as number;
@@ -159,13 +166,29 @@ ALTER TABLE memories_v2 RENAME TO memories;
 					for (const row of rows) {
 						update.run(
 							defaultTitle(row.content),
-							lexicalText(row.content + "\n" + defaultTitle(row.content)),
+							lexicalText(`${row.content}\n${defaultTitle(row.content)}`),
 							estimateTokens(row.content),
 							row.id,
 						);
 						afterRowId = row.rowid;
 					}
 				}
+			} else if (lockedVersion === 2) {
+				db.exec(`
+DROP TRIGGER IF EXISTS memories_ai;
+DROP TRIGGER IF EXISTS memories_ad;
+DROP TRIGGER IF EXISTS memories_au;
+DROP TABLE memories_fts;
+CREATE TABLE memories_v3(${memoryColumns});
+INSERT INTO memories_v3(rowid,id,content,lexical,hash,category,tags,scope,importance,embedding,embedding_model,embedding_dim,
+ access_count,created_at,updated_at,last_accessed_at,revision,title,namespace,token_count,valid_from,valid_until,
+ superseded_by,deleted_at,confidence,file_path,git_commit,source_ref)
+ SELECT rowid,id,content,lexical,hash,category,tags,scope,importance,embedding,embedding_model,embedding_dim,
+ access_count,created_at,updated_at,last_accessed_at,revision,title,namespace,token_count,valid_from,valid_until,
+ superseded_by,deleted_at,confidence,file_path,git_commit,source_ref FROM memories;
+DROP TABLE memories;
+ALTER TABLE memories_v3 RENAME TO memories;
+`);
 			} else {
 				throw new Error("Unsupported database schema");
 			}
@@ -181,20 +204,26 @@ ALTER TABLE memories_v2 RENAME TO memories;
 }
 
 export function openDatabase(path: string, options?: Database.Options): Database.Database {
-	if (path !== ":memory:") mkdirSync(dirname(resolve(path)), { recursive: true, mode: 0o700 });
+	if (!options?.readonly && path !== ":memory:")
+		mkdirSync(dirname(resolve(path)), { recursive: true, mode: 0o700 });
 	// Protect newly generated private data on POSIX; never weaken existing mode.
 	const previous = process.umask(0o077);
 	let db: Database.Database;
 	try {
-		db = new Database(path, options);
+		db = new Database(path, options?.readonly ? { ...options, fileMustExist: true } : options);
 	} finally {
 		process.umask(previous);
 	}
 	try {
 		db.pragma("busy_timeout = 5000");
 		db.pragma("foreign_keys = ON");
-		db.pragma("journal_mode = WAL");
-		migrate(db);
+		if (options?.readonly) {
+			if (db.pragma("user_version", { simple: true }) !== SCHEMA)
+				throw new Error("Read-only database requires schema v3; open writable once to migrate");
+		} else {
+			db.pragma("journal_mode = WAL");
+			migrate(db);
+		}
 		return db;
 	} catch (error) {
 		db.close();
@@ -204,7 +233,7 @@ export function openDatabase(path: string, options?: Database.Options): Database
 
 export function dbBytes(path: string): number {
 	if (path === ":memory:") return 0;
-	return [path, path + "-wal", path + "-shm"].reduce((sum, filename) => {
+	return [path, `${path}-wal`, `${path}-shm`].reduce((sum, filename) => {
 		try {
 			return sum + statSync(filename).size;
 		} catch {

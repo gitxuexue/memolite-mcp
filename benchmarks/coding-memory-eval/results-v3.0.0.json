@@ -1,0 +1,1744 @@
+{
+  "evaluation": "MemoLite Coding Memory Eval v1",
+  "note": "Synthetic curated task queries plus generated distractors; no private data; deterministic vector metrics are routing evidence, not model accuracy.",
+  "quality": {
+    "version": "3.0.0",
+    "environment": {
+      "node": "v24.24.0",
+      "platform": "linux",
+      "architecture": "x64",
+      "os_release": "6.18.64",
+      "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+      "logical_cpus": 9,
+      "host_reported_memory_mib": 9967.23
+    },
+    "corpus": {
+      "total_rows": 128,
+      "curated_rows": 128,
+      "authored_questions": 137,
+      "generated_background_rows": 0,
+      "edges": 32
+    },
+    "storage_schema": 3,
+    "vector_backend": "sqlite-vec",
+    "actual_database_rows": 128,
+    "embedding": {
+      "provider": "deterministic-hashed-text-features",
+      "model": "evaluation-hashed-text-features-384-v1",
+      "dimensions": 384,
+      "labels_used": false
+    },
+    "evaluation_profile": "curated-quality",
+    "query_count": 137,
+    "repetitions": 1,
+    "warmup_per_route": 3,
+    "insertion_ms_includes_embedding_and_graph": 98.146,
+    "memory_rss_mib": {
+      "baseline": 56.13,
+      "after_seed": 80.63,
+      "sampled_peak": 84.25,
+      "end": 84.25,
+      "note": "Whole Node process RSS sampled after fixture seeding and each completed search; not an allocator trace or exact transient peak."
+    },
+    "routes": {
+      "fts_only": {
+        "quality": {
+          "queries": 137,
+          "recall_at_5": 0.8212,
+          "mrr_at_5": 0.8436,
+          "primary_hit_at_5": 0.9124,
+          "forbidden_cases": 12,
+          "forbidden_hits_at_5": 0,
+          "forbidden_rate": 0
+        },
+        "by_slice": {
+          "intent": {
+            "queries": 92,
+            "recall_at_5": 0.8315,
+            "mrr_at_5": 0.767,
+            "primary_hit_at_5": 0.8696,
+            "forbidden_cases": 0,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": null
+          },
+          "cjk": {
+            "queries": 10,
+            "recall_at_5": 0.75,
+            "mrr_at_5": 1,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 0,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": null
+          },
+          "code": {
+            "queries": 10,
+            "recall_at_5": 1,
+            "mrr_at_5": 1,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 0,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": null
+          },
+          "supersedes": {
+            "queries": 8,
+            "recall_at_5": 1,
+            "mrr_at_5": 1,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 8,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "graph": {
+            "queries": 12,
+            "recall_at_5": 0.5,
+            "mrr_at_5": 1,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 0,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": null
+          },
+          "negation": {
+            "queries": 2,
+            "recall_at_5": 0.75,
+            "mrr_at_5": 1,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 2,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "digits": {
+            "queries": 3,
+            "recall_at_5": 1,
+            "mrr_at_5": 1,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 2,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          }
+        },
+        "latency": {
+          "samples": 137,
+          "p50_ms": 0.764,
+          "p95_ms": 1.337,
+          "min_ms": 0.383,
+          "max_ms": 4.168
+        },
+        "result_modes": {
+          "keyword": 137
+        },
+        "repeated_order_matches": null,
+        "repeated_order_comparisons": null,
+        "misses": [
+          {
+            "query": "forms",
+            "expected_primary": "forms",
+            "returned": [
+              "graph-depth",
+              "prompt",
+              "retention",
+              "async",
+              "golden"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "array",
+            "expected_primary": "array",
+            "returned": [
+              "schema",
+              "async",
+              "rrf",
+              "supply"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "temp",
+            "expected_primary": "temp",
+            "returned": [
+              "wal",
+              "null",
+              "id-tx",
+              "mutex",
+              "id-cache-save"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "files",
+            "expected_primary": "files",
+            "returned": [
+              "id-fs-read",
+              "virtualize",
+              "graph-depth",
+              "async",
+              "json-shape"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "permissions",
+            "expected_primary": "permissions",
+            "returned": [
+              "decision-unique",
+              "decision-port",
+              "index-plan",
+              "id-cache-save",
+              "id-tx"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "snapshot",
+            "expected_primary": "snapshot",
+            "returned": [
+              "decision-sharing",
+              "decision-unique",
+              "permissions",
+              "decision-retries",
+              "secret-output"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "temporary",
+            "expected_primary": "temporary",
+            "returned": [
+              "pool",
+              "permissions",
+              "id-cache-save",
+              "decision-queue-count",
+              "deploy"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "schema-test",
+            "expected_primary": "schema-test",
+            "returned": [
+              "schema",
+              "graph-cycle",
+              "handoff",
+              "metrics",
+              "prompt"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "deploy",
+            "expected_primary": "deploy",
+            "returned": [
+              "id-http-guard",
+              "pool",
+              "id-limiter",
+              "revision",
+              "health"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "retention",
+            "expected_primary": "retention",
+            "returned": [
+              "decision-sharing",
+              "graph-cycle",
+              "revision",
+              "plugins",
+              "decision-code"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "progressive",
+            "expected_primary": "progressive",
+            "returned": [
+              "id-memory-context",
+              "logs",
+              "id-cache-save",
+              "cache",
+              "db-restore"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "decision-output",
+            "expected_primary": "decision-output",
+            "returned": [
+              "id-memory-context",
+              "health",
+              "permissions",
+              "progressive",
+              "tenant"
+            ],
+            "forbidden_hit": false
+          }
+        ]
+      },
+      "hybrid": {
+        "quality": {
+          "queries": 137,
+          "recall_at_5": 0.8017,
+          "mrr_at_5": 0.7777,
+          "primary_hit_at_5": 0.8978,
+          "forbidden_cases": 12,
+          "forbidden_hits_at_5": 0,
+          "forbidden_rate": 0
+        },
+        "by_slice": {
+          "intent": {
+            "queries": 92,
+            "recall_at_5": 0.8152,
+            "mrr_at_5": 0.6953,
+            "primary_hit_at_5": 0.8478,
+            "forbidden_cases": 0,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": null
+          },
+          "cjk": {
+            "queries": 10,
+            "recall_at_5": 0.75,
+            "mrr_at_5": 1,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 0,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": null
+          },
+          "code": {
+            "queries": 10,
+            "recall_at_5": 1,
+            "mrr_at_5": 1,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 0,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": null
+          },
+          "supersedes": {
+            "queries": 8,
+            "recall_at_5": 1,
+            "mrr_at_5": 1,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 8,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "graph": {
+            "queries": 12,
+            "recall_at_5": 0.4444,
+            "mrr_at_5": 0.7986,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 0,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": null
+          },
+          "negation": {
+            "queries": 2,
+            "recall_at_5": 0.75,
+            "mrr_at_5": 1,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 2,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "digits": {
+            "queries": 3,
+            "recall_at_5": 0.8333,
+            "mrr_at_5": 1,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 2,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          }
+        },
+        "latency": {
+          "samples": 137,
+          "p50_ms": 1.544,
+          "p95_ms": 3.102,
+          "min_ms": 1.129,
+          "max_ms": 5.99
+        },
+        "result_modes": {
+          "hybrid": 137
+        },
+        "repeated_order_matches": null,
+        "repeated_order_comparisons": null,
+        "misses": [
+          {
+            "query": "http-status",
+            "expected_primary": "http-status",
+            "returned": [
+              "etag",
+              "grpc",
+              "hydration",
+              "logs",
+              "decision-output"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "forms",
+            "expected_primary": "forms",
+            "returned": [
+              "graph-depth",
+              "prompt",
+              "golden",
+              "http-test",
+              "sessions"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "array",
+            "expected_primary": "array",
+            "returned": [
+              "async",
+              "schema",
+              "rrf",
+              "supply",
+              "stream"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "mutex",
+            "expected_primary": "mutex",
+            "returned": [
+              "index-plan",
+              "lockfile",
+              "id-cache-save",
+              "decision-cache-time",
+              "cache"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "temp",
+            "expected_primary": "temp",
+            "returned": [
+              "mutex",
+              "id-cache-save",
+              "wal",
+              "null",
+              "id-tx"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "monotonic",
+            "expected_primary": "monotonic",
+            "returned": [
+              "fixture-clock",
+              "hydration",
+              "dns",
+              "id-cache-save",
+              "async"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "snapshot",
+            "expected_primary": "snapshot",
+            "returned": [
+              "decision-sharing",
+              "decision-unique",
+              "permissions",
+              "decision-retries",
+              "secret-output"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "sandbox",
+            "expected_primary": "sandbox",
+            "returned": [
+              "redact",
+              "hydration",
+              "sessions",
+              "history",
+              "decision-code"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "supply",
+            "expected_primary": "supply",
+            "returned": [
+              "migrations",
+              "tls",
+              "handoff",
+              "snapshot",
+              "deploy"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "coverage",
+            "expected_primary": "coverage",
+            "returned": [
+              "deploy",
+              "redact",
+              "files",
+              "timer",
+              "ports"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "schema-test",
+            "expected_primary": "schema-test",
+            "returned": [
+              "graph-cycle",
+              "zod",
+              "null",
+              "wal",
+              "health"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "benchmark",
+            "expected_primary": "benchmark",
+            "returned": [
+              "aria",
+              "decision-queue-count",
+              "golden",
+              "abort",
+              "history"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "progressive",
+            "expected_primary": "progressive",
+            "returned": [
+              "id-cache-save",
+              "id-memory-context",
+              "logs",
+              "cache",
+              "db-restore"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "decision-output",
+            "expected_primary": "decision-output",
+            "returned": [
+              "health",
+              "id-memory-context",
+              "permissions",
+              "progressive",
+              "tenant"
+            ],
+            "forbidden_hit": false
+          }
+        ]
+      },
+      "hybrid_graph": {
+        "quality": {
+          "queries": 137,
+          "recall_at_5": 0.8066,
+          "mrr_at_5": 0.7555,
+          "primary_hit_at_5": 0.8978,
+          "forbidden_cases": 12,
+          "forbidden_hits_at_5": 0,
+          "forbidden_rate": 0
+        },
+        "by_slice": {
+          "intent": {
+            "queries": 92,
+            "recall_at_5": 0.8152,
+            "mrr_at_5": 0.6784,
+            "primary_hit_at_5": 0.8478,
+            "forbidden_cases": 0,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": null
+          },
+          "cjk": {
+            "queries": 10,
+            "recall_at_5": 0.75,
+            "mrr_at_5": 1,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 0,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": null
+          },
+          "code": {
+            "queries": 10,
+            "recall_at_5": 1,
+            "mrr_at_5": 0.95,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 0,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": null
+          },
+          "supersedes": {
+            "queries": 8,
+            "recall_at_5": 1,
+            "mrr_at_5": 0.9375,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 8,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "graph": {
+            "queries": 12,
+            "recall_at_5": 0.5,
+            "mrr_at_5": 0.7986,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 0,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": null
+          },
+          "negation": {
+            "queries": 2,
+            "recall_at_5": 0.75,
+            "mrr_at_5": 1,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 2,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "digits": {
+            "queries": 3,
+            "recall_at_5": 0.8333,
+            "mrr_at_5": 0.8333,
+            "primary_hit_at_5": 1,
+            "forbidden_cases": 2,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          }
+        },
+        "latency": {
+          "samples": 137,
+          "p50_ms": 2.156,
+          "p95_ms": 12.81,
+          "min_ms": 1.644,
+          "max_ms": 49.835
+        },
+        "result_modes": {
+          "hybrid": 137
+        },
+        "repeated_order_matches": null,
+        "repeated_order_comparisons": null,
+        "misses": [
+          {
+            "query": "http-status",
+            "expected_primary": "http-status",
+            "returned": [
+              "etag",
+              "grpc",
+              "hydration",
+              "logs",
+              "decision-output"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "forms",
+            "expected_primary": "forms",
+            "returned": [
+              "graph-depth",
+              "prompt",
+              "golden",
+              "http-test",
+              "sessions"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "array",
+            "expected_primary": "array",
+            "returned": [
+              "async",
+              "schema",
+              "rrf",
+              "supply",
+              "stream"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "mutex",
+            "expected_primary": "mutex",
+            "returned": [
+              "index-plan",
+              "lockfile",
+              "id-cache-save",
+              "decision-cache-time",
+              "cache"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "temp",
+            "expected_primary": "temp",
+            "returned": [
+              "mutex",
+              "id-cache-save",
+              "wal",
+              "null",
+              "id-tx"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "monotonic",
+            "expected_primary": "monotonic",
+            "returned": [
+              "fixture-clock",
+              "hydration",
+              "dns",
+              "id-cache-save",
+              "async"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "snapshot",
+            "expected_primary": "snapshot",
+            "returned": [
+              "decision-sharing",
+              "decision-unique",
+              "permissions",
+              "decision-retries",
+              "secret-output"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "sandbox",
+            "expected_primary": "sandbox",
+            "returned": [
+              "redact",
+              "hydration",
+              "sessions",
+              "history",
+              "decision-code"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "supply",
+            "expected_primary": "supply",
+            "returned": [
+              "migrations",
+              "tls",
+              "handoff",
+              "snapshot",
+              "db-restore"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "coverage",
+            "expected_primary": "coverage",
+            "returned": [
+              "deploy",
+              "redact",
+              "files",
+              "timer",
+              "ports"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "schema-test",
+            "expected_primary": "schema-test",
+            "returned": [
+              "graph-cycle",
+              "zod",
+              "null",
+              "wal",
+              "health"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "benchmark",
+            "expected_primary": "benchmark",
+            "returned": [
+              "aria",
+              "progressive",
+              "decision-queue-count",
+              "golden",
+              "abort"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "progressive",
+            "expected_primary": "progressive",
+            "returned": [
+              "id-cache-save",
+              "id-memory-context",
+              "logs",
+              "cache",
+              "db-restore"
+            ],
+            "forbidden_hit": false
+          },
+          {
+            "query": "decision-output",
+            "expected_primary": "decision-output",
+            "returned": [
+              "health",
+              "id-memory-context",
+              "permissions",
+              "progressive",
+              "tenant"
+            ],
+            "forbidden_hit": false
+          }
+        ]
+      }
+    },
+    "disclosure": {
+      "queries": 137,
+      "matching_result_counts": 137,
+      "total_estimated_tokens": {
+        "compact": 63937,
+        "standard": 149049,
+        "full": 201280
+      },
+      "actual_serialized_result_bytes": {
+        "compact": 254910,
+        "standard": 590939,
+        "full": 799877
+      },
+      "compact_saving_pct_vs_full": 68.23,
+      "standard_saving_pct_vs_full": 25.95,
+      "note": "Serialized result-array estimates and UTF-8 bytes, excluding response envelope; not provider bills.",
+      "matching_result_ids": 137
+    }
+  },
+  "merge_guard": {
+    "pairs": 10,
+    "distinct_required": 9,
+    "false_merges": 0,
+    "false_merge_rate": 0,
+    "exact_duplicate_controls": 1,
+    "exact_duplicate_controls_passed": 1,
+    "cases": [
+      {
+        "key": "exact",
+        "expected_distinct": false,
+        "actually_distinct": false,
+        "second_action": "deduplicated",
+        "suggested_links": []
+      },
+      {
+        "key": "negation",
+        "expected_distinct": true,
+        "actually_distinct": true,
+        "second_action": "created",
+        "suggested_links": [
+          "contradicts"
+        ]
+      },
+      {
+        "key": "digit",
+        "expected_distinct": true,
+        "actually_distinct": true,
+        "second_action": "created",
+        "suggested_links": [
+          "supersedes"
+        ]
+      },
+      {
+        "key": "cjk-negation",
+        "expected_distinct": true,
+        "actually_distinct": true,
+        "second_action": "created",
+        "suggested_links": [
+          "contradicts"
+        ]
+      },
+      {
+        "key": "cjk-digit",
+        "expected_distinct": true,
+        "actually_distinct": true,
+        "second_action": "created",
+        "suggested_links": [
+          "supersedes"
+        ]
+      },
+      {
+        "key": "scope",
+        "expected_distinct": true,
+        "actually_distinct": true,
+        "second_action": "created",
+        "suggested_links": []
+      },
+      {
+        "key": "namespace",
+        "expected_distinct": true,
+        "actually_distinct": true,
+        "second_action": "created",
+        "suggested_links": []
+      },
+      {
+        "key": "category",
+        "expected_distinct": true,
+        "actually_distinct": true,
+        "second_action": "created",
+        "suggested_links": []
+      },
+      {
+        "key": "provenance",
+        "expected_distinct": true,
+        "actually_distinct": true,
+        "second_action": "created",
+        "suggested_links": []
+      },
+      {
+        "key": "unrelated",
+        "expected_distinct": true,
+        "actually_distinct": true,
+        "second_action": "created",
+        "suggested_links": []
+      }
+    ],
+    "note": "Equal injected vectors deliberately force candidate similarity; this is guard regression, not model accuracy."
+  },
+  "scales": [
+    {
+      "version": "3.0.0",
+      "environment": {
+        "node": "v24.24.0",
+        "platform": "linux",
+        "architecture": "x64",
+        "os_release": "6.18.64",
+        "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+        "logical_cpus": 9,
+        "host_reported_memory_mib": 9967.23
+      },
+      "corpus": {
+        "total_rows": 1000,
+        "curated_rows": 128,
+        "authored_questions": 137,
+        "generated_background_rows": 872,
+        "edges": 32
+      },
+      "storage_schema": 3,
+      "vector_backend": "sqlite-vec",
+      "actual_database_rows": 1000,
+      "embedding": {
+        "provider": "deterministic-hashed-text-features",
+        "model": "evaluation-hashed-text-features-384-v1",
+        "dimensions": 384,
+        "labels_used": false
+      },
+      "evaluation_profile": "scale-with-generated-distractors",
+      "query_count": 30,
+      "repetitions": 2,
+      "warmup_per_route": 3,
+      "insertion_ms_includes_embedding_and_graph": 571.59,
+      "memory_rss_mib": {
+        "baseline": 56.14,
+        "after_seed": 91.12,
+        "sampled_peak": 93.49,
+        "end": 93.49,
+        "note": "Whole Node process RSS sampled after fixture seeding and each completed search; not an allocator trace or exact transient peak."
+      },
+      "routes": {
+        "fts_only": {
+          "quality": {
+            "queries": 30,
+            "recall_at_5": 0.8278,
+            "mrr_at_5": 0.8889,
+            "primary_hit_at_5": 0.9333,
+            "forbidden_cases": 3,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "by_slice": {
+            "intent": {
+              "queries": 21,
+              "recall_at_5": 0.881,
+              "mrr_at_5": 0.8413,
+              "primary_hit_at_5": 0.9048,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "graph": {
+              "queries": 3,
+              "recall_at_5": 0.4444,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "negation": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 1,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "code": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "supersedes": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 2,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "cjk": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            }
+          },
+          "latency": {
+            "samples": 60,
+            "p50_ms": 1.855,
+            "p95_ms": 10.379,
+            "min_ms": 1.038,
+            "max_ms": 14.04
+          },
+          "result_modes": {
+            "keyword": 30
+          },
+          "repeated_order_matches": 30,
+          "repeated_order_comparisons": 30
+        },
+        "hybrid": {
+          "quality": {
+            "queries": 30,
+            "recall_at_5": 0.7833,
+            "mrr_at_5": 0.7756,
+            "primary_hit_at_5": 0.9,
+            "forbidden_cases": 3,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "by_slice": {
+            "intent": {
+              "queries": 21,
+              "recall_at_5": 0.8333,
+              "mrr_at_5": 0.7111,
+              "primary_hit_at_5": 0.8571,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "graph": {
+              "queries": 3,
+              "recall_at_5": 0.3333,
+              "mrr_at_5": 0.7778,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "negation": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 1,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "code": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "supersedes": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 2,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "cjk": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            }
+          },
+          "latency": {
+            "samples": 60,
+            "p50_ms": 4.555,
+            "p95_ms": 7.658,
+            "min_ms": 3.24,
+            "max_ms": 11.302
+          },
+          "result_modes": {
+            "hybrid": 30
+          },
+          "repeated_order_matches": 30,
+          "repeated_order_comparisons": 30
+        },
+        "hybrid_graph": {
+          "quality": {
+            "queries": 30,
+            "recall_at_5": 0.7167,
+            "mrr_at_5": 0.74,
+            "primary_hit_at_5": 0.8333,
+            "forbidden_cases": 3,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "by_slice": {
+            "intent": {
+              "queries": 21,
+              "recall_at_5": 0.7381,
+              "mrr_at_5": 0.6603,
+              "primary_hit_at_5": 0.7619,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "graph": {
+              "queries": 3,
+              "recall_at_5": 0.3333,
+              "mrr_at_5": 0.7778,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "negation": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 1,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "code": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "supersedes": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 2,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "cjk": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            }
+          },
+          "latency": {
+            "samples": 60,
+            "p50_ms": 7.723,
+            "p95_ms": 11.316,
+            "min_ms": 5.308,
+            "max_ms": 16.7
+          },
+          "result_modes": {
+            "hybrid": 30
+          },
+          "repeated_order_matches": 30,
+          "repeated_order_comparisons": 30
+        }
+      },
+      "disclosure": null
+    },
+    {
+      "version": "3.0.0",
+      "environment": {
+        "node": "v24.24.0",
+        "platform": "linux",
+        "architecture": "x64",
+        "os_release": "6.18.64",
+        "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+        "logical_cpus": 9,
+        "host_reported_memory_mib": 9967.23
+      },
+      "corpus": {
+        "total_rows": 10000,
+        "curated_rows": 128,
+        "authored_questions": 137,
+        "generated_background_rows": 9872,
+        "edges": 32
+      },
+      "storage_schema": 3,
+      "vector_backend": "sqlite-vec",
+      "actual_database_rows": 10000,
+      "embedding": {
+        "provider": "deterministic-hashed-text-features",
+        "model": "evaluation-hashed-text-features-384-v1",
+        "dimensions": 384,
+        "labels_used": false
+      },
+      "evaluation_profile": "scale-with-generated-distractors",
+      "query_count": 30,
+      "repetitions": 2,
+      "warmup_per_route": 3,
+      "insertion_ms_includes_embedding_and_graph": 5147.031,
+      "memory_rss_mib": {
+        "baseline": 57.6,
+        "after_seed": 175.59,
+        "sampled_peak": 188.09,
+        "end": 182.9,
+        "note": "Whole Node process RSS sampled after fixture seeding and each completed search; not an allocator trace or exact transient peak."
+      },
+      "routes": {
+        "fts_only": {
+          "quality": {
+            "queries": 30,
+            "recall_at_5": 0.8278,
+            "mrr_at_5": 0.8889,
+            "primary_hit_at_5": 0.9333,
+            "forbidden_cases": 3,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "by_slice": {
+            "intent": {
+              "queries": 21,
+              "recall_at_5": 0.881,
+              "mrr_at_5": 0.8413,
+              "primary_hit_at_5": 0.9048,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "graph": {
+              "queries": 3,
+              "recall_at_5": 0.4444,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "negation": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 1,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "code": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "supersedes": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 2,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "cjk": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            }
+          },
+          "latency": {
+            "samples": 60,
+            "p50_ms": 1.281,
+            "p95_ms": 13.981,
+            "min_ms": 0.564,
+            "max_ms": 14.91
+          },
+          "result_modes": {
+            "keyword": 30
+          },
+          "repeated_order_matches": 30,
+          "repeated_order_comparisons": 30
+        },
+        "hybrid": {
+          "quality": {
+            "queries": 30,
+            "recall_at_5": 0.7944,
+            "mrr_at_5": 0.7956,
+            "primary_hit_at_5": 0.9,
+            "forbidden_cases": 3,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "by_slice": {
+            "intent": {
+              "queries": 21,
+              "recall_at_5": 0.8333,
+              "mrr_at_5": 0.7317,
+              "primary_hit_at_5": 0.8571,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "graph": {
+              "queries": 3,
+              "recall_at_5": 0.4444,
+              "mrr_at_5": 0.8333,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "negation": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 1,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "code": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "supersedes": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 2,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "cjk": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            }
+          },
+          "latency": {
+            "samples": 60,
+            "p50_ms": 23.401,
+            "p95_ms": 61.605,
+            "min_ms": 21.022,
+            "max_ms": 84.732
+          },
+          "result_modes": {
+            "hybrid": 30
+          },
+          "repeated_order_matches": 30,
+          "repeated_order_comparisons": 30
+        },
+        "hybrid_graph": {
+          "quality": {
+            "queries": 30,
+            "recall_at_5": 0.7611,
+            "mrr_at_5": 0.7667,
+            "primary_hit_at_5": 0.8667,
+            "forbidden_cases": 3,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "by_slice": {
+            "intent": {
+              "queries": 21,
+              "recall_at_5": 0.7857,
+              "mrr_at_5": 0.6905,
+              "primary_hit_at_5": 0.8095,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "graph": {
+              "queries": 3,
+              "recall_at_5": 0.4444,
+              "mrr_at_5": 0.8333,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "negation": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 1,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "code": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "supersedes": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 2,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "cjk": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            }
+          },
+          "latency": {
+            "samples": 60,
+            "p50_ms": 51.519,
+            "p95_ms": 112.588,
+            "min_ms": 35.479,
+            "max_ms": 143.345
+          },
+          "result_modes": {
+            "hybrid": 30
+          },
+          "repeated_order_matches": 30,
+          "repeated_order_comparisons": 30
+        }
+      },
+      "disclosure": null
+    },
+    {
+      "version": "3.0.0",
+      "environment": {
+        "node": "v24.24.0",
+        "platform": "linux",
+        "architecture": "x64",
+        "os_release": "6.18.64",
+        "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+        "logical_cpus": 9,
+        "host_reported_memory_mib": 9967.23
+      },
+      "corpus": {
+        "total_rows": 50000,
+        "curated_rows": 128,
+        "authored_questions": 137,
+        "generated_background_rows": 49872,
+        "edges": 32
+      },
+      "storage_schema": 3,
+      "vector_backend": "sqlite-vec",
+      "actual_database_rows": 50000,
+      "embedding": {
+        "provider": "deterministic-hashed-text-features",
+        "model": "evaluation-hashed-text-features-384-v1",
+        "dimensions": 384,
+        "labels_used": false
+      },
+      "evaluation_profile": "scale-with-generated-distractors",
+      "query_count": 30,
+      "repetitions": 2,
+      "warmup_per_route": 3,
+      "insertion_ms_includes_embedding_and_graph": 26983.991,
+      "memory_rss_mib": {
+        "baseline": 56.14,
+        "after_seed": 515.51,
+        "sampled_peak": 556.63,
+        "end": 551.23,
+        "note": "Whole Node process RSS sampled after fixture seeding and each completed search; not an allocator trace or exact transient peak."
+      },
+      "routes": {
+        "fts_only": {
+          "quality": {
+            "queries": 30,
+            "recall_at_5": 0.8278,
+            "mrr_at_5": 0.8844,
+            "primary_hit_at_5": 0.9333,
+            "forbidden_cases": 3,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "by_slice": {
+            "intent": {
+              "queries": 21,
+              "recall_at_5": 0.881,
+              "mrr_at_5": 0.8349,
+              "primary_hit_at_5": 0.9048,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "graph": {
+              "queries": 3,
+              "recall_at_5": 0.4444,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "negation": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 1,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "code": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "supersedes": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 2,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "cjk": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            }
+          },
+          "latency": {
+            "samples": 60,
+            "p50_ms": 1.613,
+            "p95_ms": 64.16,
+            "min_ms": 0.679,
+            "max_ms": 73.531
+          },
+          "result_modes": {
+            "keyword": 30
+          },
+          "repeated_order_matches": 30,
+          "repeated_order_comparisons": 30
+        },
+        "hybrid": {
+          "quality": {
+            "queries": 30,
+            "recall_at_5": 0.8278,
+            "mrr_at_5": 0.8139,
+            "primary_hit_at_5": 0.9333,
+            "forbidden_cases": 3,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "by_slice": {
+            "intent": {
+              "queries": 21,
+              "recall_at_5": 0.881,
+              "mrr_at_5": 0.7579,
+              "primary_hit_at_5": 0.9048,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "graph": {
+              "queries": 3,
+              "recall_at_5": 0.4444,
+              "mrr_at_5": 0.8333,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "negation": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 1,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "code": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "supersedes": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 2,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "cjk": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            }
+          },
+          "latency": {
+            "samples": 60,
+            "p50_ms": 135.461,
+            "p95_ms": 443.108,
+            "min_ms": 98.811,
+            "max_ms": 499.394
+          },
+          "result_modes": {
+            "hybrid": 30
+          },
+          "repeated_order_matches": 30,
+          "repeated_order_comparisons": 30
+        },
+        "hybrid_graph": {
+          "quality": {
+            "queries": 30,
+            "recall_at_5": 0.7944,
+            "mrr_at_5": 0.7806,
+            "primary_hit_at_5": 0.9,
+            "forbidden_cases": 3,
+            "forbidden_hits_at_5": 0,
+            "forbidden_rate": 0
+          },
+          "by_slice": {
+            "intent": {
+              "queries": 21,
+              "recall_at_5": 0.8333,
+              "mrr_at_5": 0.7103,
+              "primary_hit_at_5": 0.8571,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "graph": {
+              "queries": 3,
+              "recall_at_5": 0.4444,
+              "mrr_at_5": 0.8333,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "negation": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 1,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "code": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            },
+            "supersedes": {
+              "queries": 2,
+              "recall_at_5": 1,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 2,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": 0
+            },
+            "cjk": {
+              "queries": 1,
+              "recall_at_5": 0.5,
+              "mrr_at_5": 1,
+              "primary_hit_at_5": 1,
+              "forbidden_cases": 0,
+              "forbidden_hits_at_5": 0,
+              "forbidden_rate": null
+            }
+          },
+          "latency": {
+            "samples": 60,
+            "p50_ms": 243.451,
+            "p95_ms": 536.167,
+            "min_ms": 188.708,
+            "max_ms": 608.457
+          },
+          "result_modes": {
+            "hybrid": 30
+          },
+          "repeated_order_matches": 30,
+          "repeated_order_comparisons": 30
+        }
+      },
+      "disclosure": null
+    }
+  ]
+}

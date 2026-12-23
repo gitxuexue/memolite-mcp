@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { resolve } from "node:path";
 it("real stdio MCP lifecycle and portable local data", async () => {
 	const c = new Client({ name: "memolite-tests", version: "1.0.0" });

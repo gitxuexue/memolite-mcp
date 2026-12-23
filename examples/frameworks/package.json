@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "verify": "node --experimental-strip-types verify.ts",
-    "verify:service": "node --experimental-strip-types verify-service.ts"
+    "verify:service": "node --experimental-strip-types verify-service.ts",
+    "verify:native": "node --experimental-strip-types verify-native.ts"
   },
   "dependencies": {
     "ai": "7.1.18",

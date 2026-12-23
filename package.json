@@ -1,7 +1,7 @@
 {
   "name": "memolite-mcp",
-  "version": "2.0.2",
-  "description": "Local-first cognitive memory for coding agents: SQLite, hybrid search, knowledge graph, MCP v2 and a private workbench.",
+  "version": "3.0.0",
+  "description": "Federated local cognitive memory for coding agents: SQLite, hybrid graph search, MCP v2, lifecycle hooks and curated workbench.",
   "type": "module",
   "license": "MIT",
   "author": "gitxuexue",
@@ -24,7 +24,10 @@
     "local-first",
     "coding-agent",
     "hybrid-search",
-    "fts5"
+    "fts5",
+    "federation",
+    "knowledge-graph",
+    "agent-memory"
   ],
   "bin": {
     "memolite-mcp": "./dist/cli.js",
@@ -51,7 +54,8 @@
     "check": "npm run lint && npm run typecheck && npm test",
     "prepack": "npm run build",
     "lint": "biome check src tests ui scripts",
-    "format": "biome format --write src tests ui scripts"
+    "format": "biome format --write src tests ui scripts",
+    "eval": "npm run build && node scripts/eval.mjs"
   },
   "dependencies": {
     "@hono/node-server": "2.1.13",
@@ -71,8 +75,7 @@
     "@types/better-sqlite3": "7.6.13",
     "@types/node": "22.19.0",
     "typescript": "5.9.3",
-    "vitest": "3.2.7",
-    "@modelcontextprotocol/sdk": "1.32.3"
+    "vitest": "3.2.7"
   },
   "exports": {
     ".": {

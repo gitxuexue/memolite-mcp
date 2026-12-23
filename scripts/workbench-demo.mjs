@@ -163,6 +163,7 @@ const server = createServer(async (req, res) => {
 		res.end(JSON.stringify(value));
 	};
 	if (u.pathname === "/api/stats") return json(stats);
+	if (u.pathname === "/api/capabilities") return json({ writable: false, token_required: false });
 	if (u.pathname === "/api/memories") return json({ items: memories });
 	if (u.pathname === "/api/graph") return json({ nodes: memories, edges });
 	if (u.pathname === "/api/replay")
@@ -221,6 +222,10 @@ const server = createServer(async (req, res) => {
 		"/ui/": "index.html",
 		"/ui/index.html": "index.html",
 		"/ui/app.js": "app.js",
+		"/ui/dom.js": "dom.js",
+		"/ui/graph.js": "graph.js",
+		"/ui/curate.js": "curate.js",
+		"/ui/theme.js": "theme.js",
 		"/ui/styles.css": "styles.css",
 	};
 	if (!names[u.pathname]) {
@@ -250,6 +255,7 @@ try {
 	const page = await browser.newPage({
 		viewport: { width: 1440, height: 960 },
 		deviceScaleFactor: 1,
+		colorScheme: "dark",
 	});
 	const errors = [];
 	const external = [];
@@ -262,12 +268,22 @@ try {
 	await page.getByText("10 nodes · 10 edges").waitFor();
 	assert.equal(await page.locator(".graph-node").count(), 10);
 	await page.locator("#category-filter").selectOption("architecture");
+	await page
+		.locator("#graph-count")
+		.getByText(/3 nodes/)
+		.waitFor();
 	assert.equal(await page.locator(".graph-node").count(), 3);
 	await page.locator("#category-filter").selectOption("");
+	await page.getByText("10 nodes · 10 edges").waitFor();
 	await page.getByRole("button", { name: "Zoom in", exact: true }).click();
 	assert.match(await page.locator("#graph > g").getAttribute("transform"), /scale\(1.2\)/);
 	await page.getByRole("button", { name: "Reset graph zoom", exact: true }).click();
 	await page.screenshot({ path: join(output, "overview.png"), fullPage: true });
+	await page.locator("#theme-select").selectOption("light");
+	assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+	await page.screenshot({ path: join(output, "light.png"), fullPage: true });
+	await page.locator("#theme-select").selectOption("system");
+	assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
 	await page.locator(".memory-button").first().click();
 	await page
 		.locator(".record-content")

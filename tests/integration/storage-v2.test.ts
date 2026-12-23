@@ -131,7 +131,7 @@ describe("v2 storage migration", () => {
 
 		const reopened = openDatabase(filename);
 		allocated.push(reopened);
-		expect(reopened.pragma("user_version", { simple: true })).toBe(2);
+		expect(reopened.pragma("user_version", { simple: true })).toBe(SCHEMA);
 		expect(new Repository(reopened).history(id)).toHaveLength(1);
 	});
 

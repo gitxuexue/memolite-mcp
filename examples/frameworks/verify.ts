@@ -12,12 +12,26 @@ import {
 
 // Synthetic deterministic service for verifying the optional framework's actual
 // tool wrappers. No model, network call, or private project data is used.
+const id = "11111111-1111-4111-8111-111111111111";
+const fixture = {
+	id,
+	title: "SQLite WAL",
+	content: "SQLite WAL concurrency",
+	namespace: "default",
+	scope: "project",
+	revision: 1,
+};
 const service = {
+	detail: () => ({ memory: fixture }),
+	get: () => ({ items: [fixture] }),
+	context: () => ({ neighbors: [], timeline: [], edges: [] }),
+	update: (input: unknown) => input,
+	link: (input: unknown) => input,
 	async search(input: unknown) {
-		return { results: [{ title: "SQLite WAL", id: "fixture" }], input };
+		return { results: [{ title: "SQLite WAL", id }], input };
 	},
 	async store(input: unknown) {
-		return { id: "fixture", input };
+		return { id, input };
 	},
 };
 

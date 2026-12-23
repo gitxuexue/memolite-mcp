@@ -167,7 +167,12 @@ describe("configuration initializer", () => {
 describe("framework adapters", () => {
 	const service = () => ({
 		store: vi.fn(async (input: unknown) => input),
-		search: vi.fn(async (input: unknown) => input),
+		search: vi.fn(async (input: unknown) => ({ ...(input as object), results: [] })),
+		detail: vi.fn(() => ({ memory: null })),
+		get: vi.fn(() => ({ items: [] })),
+		context: vi.fn(() => ({ neighbors: [], timeline: [], edges: [] })),
+		update: vi.fn((input: unknown) => input),
+		link: vi.fn((input: unknown) => input),
 	});
 
 	it("creates read-only AI SDK contracts by default with trusted namespace and bounded results", async () => {
@@ -195,8 +200,16 @@ describe("framework adapters", () => {
 		const tools = createLangGraphTools(s, (execute, def) => ({ execute, def }), {
 			allowWrite: true,
 		});
-		expect(tools.map((tool) => tool.def.name)).toEqual(["memory_search", "memory_store"]);
-		const [searchTool, storeTool] = tools;
+		expect(tools.map((tool) => tool.def.name)).toEqual([
+			"memory_search",
+			"memory_get",
+			"memory_context",
+			"memory_store",
+			"memory_update",
+			"memory_link",
+		]);
+		const searchTool = tools[0];
+		const storeTool = tools[3];
 		if (!searchTool || !storeTool) throw new Error("Expected tools");
 		expect(JSON.parse(await searchTool.execute({ query: "decision" }))).toMatchObject({
 			query: "decision",

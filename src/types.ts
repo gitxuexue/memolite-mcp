@@ -13,6 +13,8 @@ export const Namespace = z
 	.min(1)
 	.max(80)
 	.regex(/^[\p{L}\p{N}_.:/-]+$/u);
+export const Status = z.enum(["draft", "active"]);
+export const Origin = z.enum(["project", "global", "legacy-global"]);
 export const Relation = z.enum(["supersedes", "contradicts", "relates_to", "fixed_by"]);
 const timestamp = z.number().int().nonnegative().nullable();
 const metadata = {
@@ -28,6 +30,7 @@ const metadata = {
 		.optional(),
 	source_ref: z.string().trim().max(512).optional(),
 	session_id: Id.optional(),
+	status: Status.optional(),
 };
 const filters = {
 	category: Category.optional(),
@@ -36,6 +39,10 @@ const filters = {
 	include_superseded: z.boolean().default(false),
 	include_expired: z.boolean().default(false),
 	include_deleted: z.boolean().default(false),
+	include_drafts: z.boolean().default(false),
+	deleted_only: z.boolean().default(false),
+	status: z.enum(["draft", "active", "all"]).optional(),
+	origin: Origin.optional(),
 };
 export const StoreSchema = z.object({
 	content: Content,
@@ -63,10 +70,18 @@ export const UpdateSchema = z.object({
 	...metadata,
 });
 export const ListSchema = z.object({
-	limit: z.number().int().min(1).max(50).default(20),
+	limit: z.number().int().min(1).max(100).default(20),
 	offset: z.number().int().min(0).max(100000).default(0),
 	...filters,
 	sortBy: z.enum(["updated_at", "importance", "access_count"]).default("updated_at"),
+});
+export const GraphSchema = ListSchema.extend({
+	limit: z.number().int().min(1).max(500).default(50),
+	query: z.string().trim().max(1000).optional(),
+});
+export const RevisionSchema = z.object({
+	id: Id,
+	expected_revision: z.number().int().positive().optional(),
 });
 export const GetSchema = z.object({
 	ids: z.array(Id).min(1).max(20),
@@ -111,6 +126,8 @@ export interface Memory {
 	git_commit?: string | null;
 	source_ref?: string | null;
 	session_id?: string | null;
+	status?: z.infer<typeof Status>;
+	origin?: z.infer<typeof Origin>;
 }
 export type Match = Memory & {
 	score: number;
@@ -123,4 +140,8 @@ export interface Filter {
 	include_superseded?: boolean;
 	include_expired?: boolean;
 	include_deleted?: boolean;
+	include_drafts?: boolean;
+	deleted_only?: boolean;
+	status?: "draft" | "active" | "all";
+	origin?: z.infer<typeof Origin>;
 }

@@ -10,6 +10,7 @@ import {
 	GetSchema,
 	ContextSchema,
 	LinkSchema,
+	RevisionSchema,
 } from "./types.js";
 import { redactText } from "./plugins/secret-redactor.js";
 import type { MemoryService } from "./engine/memory-service.js";
@@ -111,11 +112,40 @@ export function buildServer(service: MemoryService) {
 	server.registerTool(
 		"memory_delete",
 		{
-			description: "Permanently delete a memory with revisions; only when user authorized.",
-			inputSchema: z.object({ id: Id }),
+			description:
+				"Soft delete a memory into the local recycle bin; only when user authorized. Revisions are retained.",
+			inputSchema: RevisionSchema,
 			annotations: { ...localWrite, destructiveHint: true },
 		},
-		(args) => guard(() => service.delete(args.id)),
+		(args) => guard(() => service.delete(args.id, args.expected_revision)),
+	);
+	server.registerTool(
+		"memory_restore",
+		{
+			description: "Restore a soft-deleted record, explicitly authorized.",
+			inputSchema: RevisionSchema,
+			annotations: localWrite,
+		},
+		(args) => guard(() => service.restore(args.id, args.expected_revision)),
+	);
+	server.registerTool(
+		"memory_confirm_draft",
+		{
+			description: "Explicitly promote a deterministic draft to active memory after reviewing it.",
+			inputSchema: RevisionSchema,
+			annotations: localWrite,
+		},
+		(args) => guard(() => service.confirmDraft(args.id, args.expected_revision)),
+	);
+	server.registerTool(
+		"memory_purge",
+		{
+			description:
+				"Permanently remove an already-soft-deleted record and its history; only explicit authorized purge (confirm=true).",
+			inputSchema: RevisionSchema.extend({ confirm: z.literal(true) }),
+			annotations: { ...localWrite, destructiveHint: true },
+		},
+		(args) => guard(() => service.purge(args.id, args.expected_revision)),
 	);
 	server.registerTool(
 		"memory_list",

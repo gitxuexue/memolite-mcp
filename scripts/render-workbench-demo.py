@@ -18,6 +18,7 @@ items = [
     ("03-search.png", "03 / SEARCH X-RAY", "See lexical and graph ranking signals"),
     ("04-hygiene.png", "04 / MEMORY HYGIENE", "Find superseded, expired and conflicting records"),
     ("05-replay.png", "05 / REPLAY", "Review local estimated token savings"),
+    ("06-curate.png", "06 / CURATE", "Review drafts and make guarded local changes"),
 ]
 width = 1056
 caption_height = 60
@@ -44,7 +45,7 @@ for filename, heading, description in items:
     frames_out.append(canvas.quantize(colors=160, method=Image.Quantize.MEDIANCUT))
 
 gif = assets / "workbench-demo.gif"
-frames_out[0].save(gif, save_all=True, append_images=frames_out[1:], duration=3000, loop=0, optimize=True, disposal=2)
+frames_out[0].save(gif, save_all=True, append_images=frames_out[1:], duration=2500, loop=0, optimize=True, disposal=2)
 with Image.open(gif) as image:
     duration = 0
     for i in range(image.n_frames):
@@ -53,7 +54,7 @@ with Image.open(gif) as image:
     assert image.n_frames == len(items) and duration == 15000, (image.n_frames, duration)
     print(f"{gif}: {image.n_frames} actual screenshots, {duration / 1000:g}s, {gif.stat().st_size:,} bytes")
 
-for source_name, output_name in [("01-overview.png", "workbench.webp"), ("03-search.png", "workbench-search.webp")]:
+for source_name, output_name in [("01-overview.png", "workbench.webp"), ("03-search.png", "workbench-search.webp"), ("light.png", "workbench-light.webp")]:
     source = Image.open(frames / source_name).convert("RGB")
     target = assets / output_name
     source.save(target, "WEBP", quality=90, method=6)

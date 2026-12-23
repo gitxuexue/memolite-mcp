@@ -85,9 +85,9 @@ const mastraTools = createMastraTools(service, createTool, options);
 - LangGraph receives genuine structured tools created by the host's `tool` function, suitable for a `ToolNode`.
 - Mastra receives genuine agent tools constructed with its public `createTool` factory.
 
-Memory search is compact, bounded, and does not update the access counter. Writes are off by default; a trusted host must pass `allowWrite: true` to expose the store tool. The namespace/scope is selected by the host rather than by untrusted model input. These adapters expose durable project knowledge as tools, not arbitrary LangGraph checkpoint state or Mastra conversation-message storage. Neither host is installed by MemoLite.
+Memory search is compact, bounded, and does not update the access counter. Writes are off by default; a trusted host must pass `allowWrite: true` to expose store/update/link tools. The namespace/scope is selected by the host rather than by untrusted model input. All adapters provide search/get/context. AI SDK also supports native model middleware, LangGraph supplies a native BaseStore factory with persisted namespace KV records, and Mastra supplies a native input processor and explicit capture hook. Framework runtimes are installed by the host, not MemoLite.
 
-The pinned [framework examples](../examples/frameworks/) run actual tool APIs against a deterministic fixture and a real in-memory SQLite service. Both make no model calls; the latter verifies cross-framework store/recall and namespace isolation. See [examples](../examples/README.md) for reproduction commands.
+The pinned [framework examples](../examples/frameworks/) run actual tool APIs against a deterministic fixture and a real in-memory SQLite service. The native verification uses deterministic local model fixtures and makes no remote generation calls. It verifies real framework middleware, storage persistence, and namespace isolation. See [examples](../examples/README.md) for reproduction commands.
 
 ## Interchange and capture
 
@@ -96,3 +96,8 @@ Use the CLI's explicit capture/sync path to import approved rule files, review m
 ## Contributing
 
 Use fixture inputs and temporary database paths in extension tests. Exercise real interfaces as well as mocks, test malformed and oversized inputs, and document assumptions. Do not add a dependency to the core simply to make an optional framework easier to import.
+
+
+## Redaction and encryption
+
+The default store redacts known credentials, private spans and suspicious secret-like inputs. Hosts may explicitly pass a narrow synthetic-placeholder allowlist to the public redaction functions; it cannot bypass known credential or private-field detection. SQLite files are not encrypted by MemoLite. For at-rest protection use a trusted encrypted filesystem or volume for both project and global DB paths, as well as backup and export destinations. Do not copy only the main file while WAL is active.

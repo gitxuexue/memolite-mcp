@@ -1,7 +1,12 @@
 import type { Filter, ListInput, Memory, StoreInput, UpdateInput } from "../types.js";
 
 /** Storage metadata is independent of the protocol or embedding runtime. */
+export type MemoryStatus = "draft" | "active";
+export type MemoryOrigin = "project" | "global" | "legacy-global";
+export type ConcreteScope = "project" | "global";
 export interface MemoryMetadata {
+	status?: MemoryStatus;
+	origin?: MemoryOrigin;
 	title?: string;
 	namespace?: string;
 	token_count?: number;
@@ -24,12 +29,18 @@ export type StorageFilter = Filter & {
 	include_superseded?: boolean;
 	include_expired?: boolean;
 	include_deleted?: boolean;
+	include_drafts?: boolean;
+	deleted_only?: boolean;
+	status?: MemoryStatus | "all";
+	query?: string;
+	induced_edges?: boolean;
 };
 
 export const relations = ["supersedes", "contradicts", "relates_to", "fixed_by"] as const;
 export type Relation = (typeof relations)[number];
 
 export interface MemoryEdge {
+	origin?: MemoryOrigin;
 	from_id: string;
 	to_id: string;
 	relation: Relation;
@@ -37,12 +48,14 @@ export interface MemoryEdge {
 }
 
 export interface GraphNeighbor {
+	origin?: MemoryOrigin;
 	id: string;
 	depth: number;
 	via: Relation;
 }
 
 export interface SessionInput {
+	scope?: ConcreteScope;
 	id: string;
 	agent_name: string;
 	workspace: string;
@@ -71,21 +84,30 @@ export interface VectorIndexPort {
 		filter: StorageFilter,
 		limit?: number,
 	): Array<{ id: string; similarity: number }>;
-	missingCount(model: string): number;
-	missing(model: string, limit: number): Array<{ id: string; content: string; revision: number }>;
+	missingCount(model: string, filter?: StorageFilter): number;
+	missing(
+		model: string,
+		limit: number,
+		filter?: StorageFilter,
+	): Array<{ id: string; content: string; revision: number }>;
 	setEmbedding(id: string, revision: number, vector: Float32Array, model: string): boolean;
 }
 
 export interface GraphStorePort {
 	link(fromId: string, toId: string, relation: Relation): MemoryEdge;
 	unlink(fromId: string, toId: string, relation: Relation): boolean;
-	edges(ids?: string[], limit?: number): MemoryEdge[];
-	graphNeighbors(ids: string[], depth?: number, limit?: number): GraphNeighbor[];
+	edges(ids?: string[], limit?: number, filter?: StorageFilter): MemoryEdge[];
+	graphNeighbors(
+		ids: string[],
+		depth?: number,
+		limit?: number,
+		filter?: StorageFilter,
+	): GraphNeighbor[];
 	context(id: string, limit?: number): MemoryContext;
 }
 
 export interface StoragePort extends VectorIndexPort, GraphStorePort {
-	transaction<T>(fn: () => T): T;
+	transaction<T>(fn: () => T, scope?: ConcreteScope): T;
 	get(id: string): StoredMemory | undefined;
 	getByIds(ids: string[]): StoredMemory[];
 	exact(input: StoreData): StoredMemory | undefined;
@@ -97,23 +119,36 @@ export interface StoragePort extends VectorIndexPort, GraphStorePort {
 	): StoredMemory;
 	update(input: UpdateData, vector?: Float32Array | null, model?: string | null): StoredMemory;
 	deduplicate(input: StoreData): StoredMemory | undefined;
+	/** Legacy hard-delete API; public service must use softDelete. */
 	delete(id: string): boolean;
+	softDelete(id: string, expectedRevision?: number): boolean;
+	restore(id: string, expectedRevision?: number): boolean;
+	purge(id: string, expectedRevision?: number): boolean;
+	confirmDraft(id: string, expectedRevision?: number): StoredMemory;
 	touch(ids: string[]): void;
 	list(input: ListInput & StorageFilter): StoredMemory[];
+	count(filter?: StorageFilter): number;
+	graphList(input: ListInput & StorageFilter): {
+		nodes: StoredMemory[];
+		edges: MemoryEdge[];
+		total: number;
+		offset: number;
+		limit: number;
+	};
 	keyword(query: string, filter: StorageFilter, limit?: number): string[];
 	history(id: string): Array<{ revision: number; snapshot: unknown; changed_at: number }>;
-	recent(): StoredMemory[];
-	exportRows(): StoredMemory[];
-	stats(): Record<string, unknown> & {
+	recent(filter?: StorageFilter): StoredMemory[];
+	exportRows(filter?: StorageFilter): StoredMemory[];
+	stats(filter?: StorageFilter): Record<string, unknown> & {
 		total: number;
 		embedded: number;
-		categories: unknown[];
-		scopes: unknown[];
+		categories: Array<{ category: string; count: number }>;
+		scopes: Array<{ scope: string; count: number }>;
 	};
 	ensureSession(input: SessionInput): Session;
 	attachSession(sessionId: string, memoryId: string): void;
-	sessions(limit?: number): Session[];
-	backup(path: string): Promise<unknown>;
+	sessions(limit?: number, scope?: ConcreteScope | "all"): Session[];
+	backup(path: string, scope?: ConcreteScope): Promise<unknown>;
 	dbSize(): number;
 	diagnostics(): {
 		sqlite: { version: string };

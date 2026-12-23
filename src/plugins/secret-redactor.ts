@@ -5,6 +5,32 @@
  */
 export type RedactionPolicy = "redact" | "reject";
 
+/** Explicitly supplied exact synthetic literals for assignment-heuristic false positives.
+ * Never bypasses private spans, recognizable credential patterns or credential fields.
+ */
+export interface RedactionOptions {
+	allowlist?: readonly string[];
+}
+
+function validateAllowlist(options: RedactionOptions): ReadonlySet<string> {
+	const values = options.allowlist ?? [];
+	if (
+		!Array.isArray(values) ||
+		values.length > 32 ||
+		values.some(
+			(value) =>
+				typeof value !== "string" ||
+				!/^(?:fixture|example|test_placeholder)_[A-Za-z0-9][A-Za-z0-9_-]{1,48}$/.test(value) ||
+				/(?:gh[pousr]_|github_pat_|sk-|AKIA|ASIA|xox[baprs]-|eyJ)/i.test(value),
+		)
+	) {
+		throw new Error(
+			"Redaction allowlist permits at most 32 exact, synthetic placeholder literals.",
+		);
+	}
+	return new Set(values);
+}
+
 export interface RedactionWarning {
 	readonly code: "SECRET_REDACTED";
 	/** Structural path only, never a copy of a supplied field value. */
@@ -28,7 +54,7 @@ export class SecretRedactionError extends Error {
 
 const makeReplacement = (type: string): string => `[REDACTED:${type}]`;
 const sensitiveKey =
-	/^(?:api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|authorization|password|passwd|secret|client[_-]?secret|private[_-]?key|aws[_-]?secret[_-]?access[_-]?key|database[_-]?password)$/i;
+	/^(?:api[_-]?key|token|secret[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|authorization|password|passwd|secret|client[_-]?secret|private[_-]?key|aws[_-]?secret[_-]?access[_-]?key|database[_-]?password)$/i;
 const safePathSegment =
 	/^(?:content|title|category|scope|namespace|tags|source_ref|file_path|git_commit|metadata|session_id|summary|query|agent_name|workspace|confidence|valid_from|valid_until|id|importance|expected_revision)$/;
 
@@ -119,7 +145,9 @@ export function redactText(
 	text: string,
 	path = "$",
 	policy: RedactionPolicy = "redact",
+	options: RedactionOptions = {},
 ): RedactionResult<string> {
+	const allowlist = validateAllowlist(options);
 	const findings = new Map<string, number>();
 	const note = (type: string): void => {
 		findings.set(type, (findings.get(type) ?? 0) + 1);
@@ -138,6 +166,8 @@ export function redactText(
 	}
 	value = value.replace(assignment, (match, prefix: string, candidate: string) => {
 		if (!isProbableAssignedSecret(candidate, prefix)) return match;
+		// Never allow even a synthetic fixture literal in a password assignment.
+		if (allowlist.has(candidate) && !/password|passwd/i.test(prefix)) return match;
 		note("CREDENTIAL_ASSIGNMENT");
 		return prefix + makeReplacement("CREDENTIAL_ASSIGNMENT");
 	});
@@ -155,7 +185,12 @@ export function redactText(
  * Clone an acyclic JSON-like payload, recursively redacting every string before
  * schema parsing, hashing, embedding or persistence. Never call object getters.
  */
-export function redactInput<T>(input: T, policy: RedactionPolicy = "redact"): RedactionResult<T> {
+export function redactInput<T>(
+	input: T,
+	policy: RedactionPolicy = "redact",
+	options: RedactionOptions = {},
+): RedactionResult<T> {
+	validateAllowlist(options);
 	const warnings: RedactionWarning[] = [];
 	const visited = new WeakSet<object>();
 	let nodes = 0;
@@ -164,7 +199,7 @@ export function redactInput<T>(input: T, policy: RedactionPolicy = "redact"): Re
 		if (++nodes > 10000 || depth > 30) throw new Error("Memory payload exceeds structural limit.");
 		if (typeof value === "string") {
 			if (value.length > 1_000_000) throw new Error("Memory text exceeds safety limit.");
-			const redacted = redactText(value, path);
+			const redacted = redactText(value, path, "redact", options);
 			warnings.push(...redacted.warnings);
 			return redacted.value;
 		}
@@ -172,8 +207,17 @@ export function redactInput<T>(input: T, policy: RedactionPolicy = "redact"): Re
 		if (visited.has(value)) throw new Error("Memory payload cannot contain cycles.");
 		visited.add(value);
 		try {
-			if (Array.isArray(value))
-				return value.map((entry, index) => walk(entry, `${path}[${index}]`, depth + 1));
+			if (Array.isArray(value)) {
+				if (value.length > 10000) throw new Error("Memory array exceeds structural limit.");
+				const output: unknown[] = [];
+				for (let index = 0; index < value.length; index++) {
+					const item = Object.getOwnPropertyDescriptor(value, String(index));
+					if (item && !("value" in item))
+						throw new Error("Memory payload cannot contain accessors.");
+					output.push(walk(item?.value ?? null, `${path}[${index}]`, depth + 1));
+				}
+				return output;
+			}
 			const prototype = Object.getPrototypeOf(value);
 			if (prototype !== null && prototype !== Object.prototype)
 				throw new Error("Memory payload must be JSON-compatible.");

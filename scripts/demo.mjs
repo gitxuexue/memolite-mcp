@@ -1,5 +1,5 @@
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { resolve } from "node:path";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,7 +12,7 @@ async function session(callback) {
 	await c.connect(
 		new StdioClientTransport({
 			command: process.execPath,
-			args: [resolve("dist/cli.js"), "--db", db, "--no-embedding"],
+			args: [resolve("dist/cli.js"), "--db", db, "--no-embedding", "--no-global"],
 			stderr: "pipe",
 		}),
 	);

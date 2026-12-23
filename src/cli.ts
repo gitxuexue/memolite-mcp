@@ -13,7 +13,9 @@ const help = [
 	"",
 	"USAGE",
 	"  memolite-mcp [serve] [--transport stdio|http] [--port 3777] [options]",
-	"  memolite-mcp ui [--port 3777] [options]       local read-only workbench",
+	"  memolite-mcp ui [--port 3777] [--writable]   local workbench (default read-only)",
+	"  memolite-mcp hook <generic|claude-code> <event> [--apply] [--root DIR]",
+	"  memolite-mcp compile [--target context|AGENTS.md|CLAUDE.md] [--max-tokens 1200] [--apply]",
 	"  memolite-mcp doctor [--probe-embedding] [options]",
 	"  memolite-mcp backup FILE [options]           consistent backup, never overwrite",
 	"  memolite-mcp export [options]               JSON export (contains memory data)",
@@ -30,6 +32,10 @@ const help = [
 	"OPTIONS",
 	"  --db PATH                   project memory database (default .memolite.db)",
 	"  --root DIR                  selected project root (default cwd)",
+	"  --global-db PATH            shared global memory database (default ~/.memolite/global.db)",
+	"  --no-global                 single project database only",
+	"  --global-read-only          shared global DB may be read but not modified",
+	"  --hooks                     init supported lifecycle hooks (explicit apply)",
 	"  --provider NAME             onnx (default), disabled, ollama, openai-compat",
 	"  --model NAME                embedding model (provider-specific)",
 	"  --no-embedding              force keyword-only mode",
@@ -60,6 +66,13 @@ const help = [
 
 const optionSpec = {
 	db: { type: "string" },
+	"global-db": { type: "string" },
+	"no-global": { type: "boolean" },
+	"global-read-only": { type: "boolean" },
+	"backup-scope": { type: "string" },
+	writable: { type: "boolean" },
+	hooks: { type: "boolean" },
+	target: { type: "string" },
 	root: { type: "string" },
 	provider: { type: "string" },
 	model: { type: "string" },
@@ -132,6 +145,9 @@ function allowOnly(values: Values, allowed: readonly OptionName[]): void {
 const databaseOptions = [
 	"root",
 	"db",
+	"global-db",
+	"no-global",
+	"global-read-only",
 	"provider",
 	"model",
 	"no-embedding",
@@ -234,7 +250,7 @@ async function main(): Promise<void> {
 				throw new Error("--port requires --transport http.");
 			break;
 		case "ui":
-			allowOnly(values, [...databaseOptions, "port"]);
+			allowOnly(values, [...databaseOptions, "port", "writable"]);
 			if (positionals.length !== 1) throw new Error("Expected ui [--port N].");
 			break;
 		case "doctor":
@@ -242,7 +258,9 @@ async function main(): Promise<void> {
 			if (positionals.length !== 1) throw new Error("Unexpected doctor arguments.");
 			break;
 		case "backup":
-			allowOnly(values, databaseOptions);
+			allowOnly(values, [...databaseOptions, "backup-scope"]);
+			if (values["backup-scope"] && !["project", "global"].includes(values["backup-scope"]))
+				throw Error("Invalid backup scope");
 			if (positionals.length !== 2 || !subcommand) throw new Error("Expected backup FILE.");
 			if (existsSync(resolve(root, subcommand)))
 				throw new Error("Backup destination exists; refusing overwrite");
@@ -274,8 +292,14 @@ async function main(): Promise<void> {
 				"model",
 				"no-embedding",
 				"offline",
+				"hooks",
+				"no-global",
+				"global-db",
+				"global-read-only",
 			]);
 			if (positionals.length !== 1) throw new Error("Unexpected init arguments.");
+			if (values.hooks && (values.interactive || !values.client?.length))
+				throw Error("Init hooks requires explicit --client NAME; use preview first");
 			const { runInit } = await import("./ecosystem/init.js");
 			const args = [
 				"-y",
@@ -288,6 +312,9 @@ async function main(): Promise<void> {
 				...(values["no-embedding"] ? ["--no-embedding"] : []),
 				...(values.offline ? ["--offline"] : []),
 				...(values.model ? ["--model", values.model] : []),
+				...(values["no-global"] ? ["--no-global"] : []),
+				...(values["global-db"] ? ["--global-db", values["global-db"]] : []),
+				...(values["global-read-only"] ? ["--global-read-only"] : []),
 			];
 			const initOptions = {
 				workspace: root,
@@ -303,7 +330,14 @@ async function main(): Promise<void> {
 				const { runInteractiveInit } = await import("./ecosystem/wizard.js");
 				print(await runInteractiveInit(initOptions));
 			} else {
-				print(runInit(initOptions));
+				const plan = runInit(initOptions);
+				if (values.hooks) {
+					const { configureLifecycleHooks } = await import("./ecosystem/lifecycle-init.js");
+					print({
+						...plan,
+						hooks: await configureLifecycleHooks({ root, client: values.client ?? [], apply }),
+					});
+				} else print(plan);
 			}
 			return;
 		}
@@ -337,6 +371,33 @@ async function main(): Promise<void> {
 			}
 			break;
 		}
+		case "hook":
+			allowOnly(values, ["root", "db", "apply", "no-global", "no-embedding"]);
+			if (
+				positionals.length !== 3 ||
+				!["generic", "claude-code"].includes(subcommand ?? "") ||
+				!["session-start", "post-tool-failure", "post-tool-success", "user-prompt"].includes(
+					positionals[2] ?? "",
+				)
+			)
+				throw Error("Expected hook <generic|claude-code> <event>");
+			break;
+		case "compile":
+			allowOnly(values, [
+				"root",
+				"db",
+				"apply",
+				"target",
+				"max-tokens",
+				"no-global",
+				"no-embedding",
+			]);
+			if (
+				positionals.length !== 1 ||
+				(values.target && !["context", "AGENTS.md", "CLAUDE.md"].includes(values.target))
+			)
+				throw Error("Invalid compile target");
+			break;
 		case "distill":
 			allowOnly(values, [
 				"root",
@@ -365,6 +426,11 @@ async function main(): Promise<void> {
 			throw new Error("Unknown command. See --help.");
 	}
 
+	if (command === "hook") {
+		const { runHookCli } = await import("./cli-hook.js");
+		print(await runHookCli(root, subcommand!, positionals[2]!, apply, values.db));
+		return;
+	}
 	const port = integer(values.port, 3777, 0, 65535, "--port");
 	const limit = integer(values.limit, 100, 1, 1000, "--limit");
 	const minImportance = integer(values["min-importance"], 4, 1, 5, "--min-importance");
@@ -439,6 +505,7 @@ async function main(): Promise<void> {
 	const forcedLocal =
 		isCapture ||
 		command === "distill" ||
+		command === "compile" ||
 		command === "sync" ||
 		!!values["no-embedding"] ||
 		truth(process.env.MEMOLITE_NO_EMBEDDING);
@@ -458,24 +525,60 @@ async function main(): Promise<void> {
 			!!values["allow-remote-embeddings"] || truth(process.env.MEMOLITE_ALLOW_REMOTE_EMBEDDINGS),
 	});
 
-	const { defaultPath, openDatabase } = await import("./db/client.js");
+	const { defaultPath, globalDefaultPath, openDatabase } = await import("./db/client.js");
 	const { Repository } = await import("./db/repository.js");
 	const { MemoryService } = await import("./engine/memory-service.js");
 	const selectedPath =
 		values.db ??
-		(isCapture || command === "distill" || command === "sync"
+		(isCapture || command === "distill" || command === "sync" || command === "compile"
 			? undefined
 			: process.env.MEMOLITE_DB_PATH) ??
 		defaultPath(root);
 	const absolute = selectedPath === ":memory:" ? selectedPath : resolve(root, selectedPath);
 	// Previewing import against a missing database does not create a file.
 	const path =
-		command === "sync" && subcommand === "import" && !apply && !existsSync(absolute)
+		((command === "sync" && subcommand === "import" && !apply) ||
+			(command === "compile" && !apply)) &&
+		!existsSync(absolute)
 			? ":memory:"
 			: absolute;
 
 	const db = openDatabase(path);
-	const service = new MemoryService(new Repository(db), embedder, path);
+	const noGlobal =
+		path === ":memory:" ||
+		!!values["no-global"] ||
+		truth(process.env.MEMOLITE_NO_GLOBAL) ||
+		isCapture ||
+		["hook", "compile", "distill", "sync"].includes(command);
+	let globalDb: ReturnType<typeof openDatabase> | undefined;
+	let storage: import("./ports/storage.js").StoragePort = new Repository(db);
+	try {
+		if (!noGlobal) {
+			const globalPath = resolve(
+				root,
+				values["global-db"] ?? process.env.MEMOLITE_GLOBAL_DB_PATH ?? globalDefaultPath(),
+			);
+			if (
+				globalPath === path ||
+				(existsSync(globalPath) && realpathSync.native(globalPath) === realpathSync.native(path))
+			)
+				throw Error("Project and global database paths must differ");
+			globalDb = openDatabase(
+				globalPath,
+				values["global-read-only"] ? { readonly: true } : undefined,
+			);
+			const { FederatedStorage } = await import("./db/federated-storage.js");
+			storage = new FederatedStorage(storage, new Repository(globalDb), {
+				globalReadOnly: !!values["global-read-only"],
+			});
+		}
+	} catch (error) {
+		if (globalDb?.open) globalDb.close();
+		if (db.open) db.close();
+		await embedder.close();
+		throw error;
+	}
+	const service = new MemoryService(storage, embedder, path);
 	let closed = false;
 	const cleanup = async () => {
 		if (closed) return;
@@ -483,6 +586,7 @@ async function main(): Promise<void> {
 		try {
 			await embedder.close();
 		} finally {
+			if (globalDb?.open) globalDb.close();
 			if (db.open) db.close();
 		}
 	};
@@ -496,9 +600,17 @@ async function main(): Promise<void> {
 					port,
 					token: process.env.MEMOLITE_HTTP_TOKEN,
 					uiOnly: command === "ui",
+					writable: !!values.writable,
 				});
 				closeServer = () => server.close();
-				print({ ok: true, address: server.address, transport: "http", ui_only: command === "ui" });
+				print({
+					ok: true,
+					address: server.address,
+					transport: "http",
+					ui_only: command === "ui",
+					writable: !!values.writable,
+					...(server.writeToken ? { write_token: server.writeToken } : {}),
+				});
 			} else {
 				const { serve } = await import("./server.js");
 				const server = await serve(service);
@@ -546,7 +658,25 @@ async function main(): Promise<void> {
 			return;
 		}
 		if (command === "backup") {
-			print({ ok: true, backup: await service.backup(resolve(root, subcommand ?? "")) });
+			print({
+				ok: true,
+				backup: await service.backup(
+					resolve(root, subcommand ?? ""),
+					values["backup-scope"] === "global" ? "global" : "project",
+				),
+			});
+			return;
+		}
+		if (command === "compile") {
+			const { compileProjectContext, writeCompiledContext } = await import("./engine/compiler.js");
+			const compiled = compileProjectContext(storage.exportRows(), {
+				maxTokens: integer(values["max-tokens"], 1200, 100, 10000, "--max-tokens"),
+			});
+			const target = (values.target ?? "context") as "context" | "AGENTS.md" | "CLAUDE.md";
+			print({
+				...(await writeCompiledContext(root, compiled, { target, apply })),
+				...(apply ? {} : { markdown: compiled.markdown }),
+			});
 			return;
 		}
 		if (command === "replay") {

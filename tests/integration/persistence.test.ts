@@ -28,12 +28,20 @@ it("persists across sessions and backs up live WAL consistently", async () => {
 		expect(new Repository(copy).get(a.id)?.content).toBe(a.content);
 		copy.close();
 		const next = join(dir, "cli-backup.db");
-		execFileSync(process.execPath, ["dist/cli.js", "backup", next, "--db", path, "--no-embedding"]);
+		execFileSync(process.execPath, [
+			"dist/cli.js",
+			"backup",
+			next,
+			"--db",
+			path,
+			"--no-embedding",
+			"--no-global",
+		]);
 		expect(existsSync(next)).toBe(true);
 		expect(() =>
 			execFileSync(
 				process.execPath,
-				["dist/cli.js", "backup", next, "--db", path, "--no-embedding"],
+				["dist/cli.js", "backup", next, "--db", path, "--no-embedding", "--no-global"],
 				{ stdio: "pipe" },
 			),
 		).toThrow();

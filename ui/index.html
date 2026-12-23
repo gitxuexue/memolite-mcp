@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1">
-		<meta name="color-scheme" content="dark">
+		<meta name="color-scheme" content="light dark">
 		<meta name="theme-color" content="#0b1423">
 		<title>MemoLite | Memory Workbench</title>
 		<link rel="stylesheet" href="/ui/styles.css">
@@ -43,6 +43,9 @@
 					<button type="button" class="nav-item" data-view="replay">
 						<span class="nav-icon" aria-hidden="true">↻</span><span>Replay</span>
 					</button>
+					<button type="button" class="nav-item" data-view="curate">
+						<span class="nav-icon" aria-hidden="true">✎</span><span>Curate</span>
+					</button>
 				</nav>
 				<div class="side-bottom">
 					<section class="local-card">
@@ -60,6 +63,14 @@
 				<header class="topbar">
 					<div class="breadcrumbs">MemoLite <span>/</span> <span id="crumb">Overview</span></div>
 					<div class="top-actions">
+						<label class="theme-switch"
+							><span class="sr-only">Appearance theme</span
+							><select id="theme-select" aria-label="Appearance theme">
+								<option value="system">System</option>
+								<option value="light">Light</option>
+								<option value="dark">Dark</option>
+							</select></label
+						>
 						<span id="connection-badge" class="connection"
 							><span class="dot"></span> Connecting</span
 						><button type="button" id="refresh" class="button ghost" aria-label="Refresh workspace">
@@ -121,30 +132,61 @@
 								</div>
 								<div id="graph-count" class="badge">— nodes</div>
 							</div>
+							<form id="graph-filter-form" class="graph-filters">
+								<label
+									>Category<select id="category-filter">
+										<option value="">All categories</option>
+									</select></label
+								>
+								<label
+									>Scope<select id="graph-scope">
+										<option value="">All scopes</option>
+										<option value="project">Project</option>
+										<option value="global">Global</option>
+									</select></label
+								>
+								<label
+									>Namespace<input
+										id="graph-namespace"
+										list="namespace-options"
+										maxlength="80"
+										placeholder="All namespaces"
+									>
+									<datalist id="namespace-options"></datalist></label
+								>
+								<label
+									>Query<input
+										id="graph-query"
+										type="search"
+										maxlength="200"
+										placeholder="Find records…"
+									></label
+								>
+								<button class="button" type="submit">Apply filters</button>
+							</form>
 							<div class="graph-controls">
 								<label
-									>Category
-									<select id="category-filter">
-										<option value="">All categories</option>
+									>Page size<select id="graph-page-size">
+										<option value="50">50</option>
+										<option value="100">100</option>
+										<option value="250">250</option>
+										<option value="500">500</option>
 									</select></label
 								>
 								<fieldset class="group">
 									<legend class="sr-only">Graph zoom</legend>
 									<button type="button" class="button compact" id="zoom-out" aria-label="Zoom out">
 										−
-									</button><button
+									</button>
+									<button
 										type="button"
 										class="button compact"
 										id="zoom-reset"
 										aria-label="Reset graph zoom"
 									>
 										1:1
-									</button><button
-										type="button"
-										class="button compact"
-										id="zoom-in"
-										aria-label="Zoom in"
-									>
+									</button>
+									<button type="button" class="button compact" id="zoom-in" aria-label="Zoom in">
 										+
 									</button>
 								</fieldset>
@@ -159,6 +201,13 @@
 								</div>
 							</div>
 							<div id="graph-legend" class="legend"></div>
+							<div class="graph-pagination">
+								<button id="graph-prev" type="button" class="button ghost" disabled>
+									← Previous
+								</button><span id="graph-page-label" role="status">No records</span
+								><button id="graph-next" type="button" class="button ghost" disabled>Next →</button>
+							</div>
+							<p id="graph-error" class="panel-foot" role="status"></p>
 						</section>
 						<section class="panel memories-panel" aria-labelledby="recent-title">
 							<div class="panel-heading">
@@ -323,6 +372,81 @@
 							<div id="category-chart" class="category-chart"></div>
 							<p class="panel-foot">Counts are based on the API's available scope.</p>
 						</section>
+					</div>
+				</section>
+				<section id="curate" class="view hidden">
+					<div class="section-intro">
+						<p class="eyebrow">06 / EXPLICIT CURATION</p>
+						<h2>Memory curation</h2>
+						<p>
+							Review drafts, edit with revision protection, restore soft-deleted records and
+							maintain your local knowledge deliberately.
+						</p>
+					</div>
+					<section class="panel curate-gate">
+						<div class="panel-heading">
+							<div>
+								<h2>Write controls</h2>
+								<p id="curate-description">Checking local server capability…</p>
+							</div>
+							<span id="curate-mode" class="badge">Read-only server</span>
+						</div>
+						<div class="curate-actions">
+							<button type="button" id="curate-auth" class="button ghost">
+								Connection settings
+							</button><button type="button" id="curate-toggle" class="button primary" disabled>
+								Enable curate actions
+							</button>
+						</div>
+					</section>
+					<div class="overview-grid curate-grid">
+						<section class="panel">
+							<div class="panel-heading">
+								<div>
+									<h2>Review queue</h2>
+									<p>Click a record to inspect its revision, status and available actions.</p>
+								</div>
+							</div>
+							<div class="curate-actions">
+								<label class="field"
+									>View<select id="curate-filter">
+										<option value="all">All current records</option>
+										<option value="draft">Drafts</option>
+										<option value="active">Active</option>
+										<option value="trash">Trash</option>
+									</select></label
+								><button type="button" id="curate-reload" class="button ghost">Reload</button>
+							</div>
+							<div id="curate-list" class="memory-list"></div>
+							<p id="curate-count" class="panel-foot" role="status"></p>
+						</section>
+						<div class="curate-stack">
+							<section id="curate-create" class="panel hidden">
+								<div class="panel-heading">
+									<div>
+										<h2>New memory</h2>
+										<p>Draft by default, active only if you choose it explicitly.</p>
+									</div>
+								</div>
+								<form id="curate-create-form" class="editor-form"></form>
+								<p id="curate-create-status" class="operation-status" role="status"></p>
+							</section>
+							<section class="panel">
+								<div class="panel-heading">
+									<div>
+										<h2>Maintenance</h2>
+										<p>
+											Reindex a bounded batch of at most 50 memories. Uses your configured embedding
+											provider.
+										</p>
+									</div>
+								</div>
+								<button type="button" class="button" id="reindex-button" disabled>
+									Reindex up to 50
+								</button>
+								<p id="curate-reindex-status" class="operation-status" role="status"></p>
+							</section>
+						</div>
 					</div>
 				</section>
 				<footer class="page-footer">

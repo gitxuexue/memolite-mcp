@@ -19,7 +19,7 @@ const env = Object.fromEntries(
 function invoke(root: string, args: string[], custom: Record<string, string> = {}) {
 	return execFileSync(process.execPath, [executable, ...args, "--root", root], {
 		encoding: "utf8",
-		env: { ...env, ...custom },
+		env: { ...env, MEMOLITE_NO_GLOBAL: "true", ...custom },
 		stdio: "pipe",
 	});
 }
@@ -43,7 +43,7 @@ describe("v2 CLI entrypoints", () => {
 			const report = json(root, ["doctor", "--db", ":memory:", "--no-embedding"]);
 			expect(report).toMatchObject({
 				ok: true,
-				schema_version: 2,
+				schema_version: 3,
 				fts5: { enabled: 1 },
 				embedding_status: "disabled",
 			});

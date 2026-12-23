@@ -85,8 +85,9 @@ describe("v2 cognitive memory contracts", () => {
 		expect(compact.token_budget.estimated_tokens).toBeLessThan(
 			full.token_budget.estimated_tokens * 0.4,
 		);
-		const detail = svc.get({ ids: [full.results[0]!.id], max_tokens: 1000 });
-		expect(detail.token_budget.budget_units).toBeLessThanOrEqual(1000);
+		const detail = svc.get({ ids: [full.results[0]!.id], max_tokens: 200 });
+		expect(detail.token_budget.estimated_tokens).toBeLessThanOrEqual(200);
+		expect(detail.token_budget.budget_units).toBeLessThanOrEqual(detail.token_budget.max_bytes);
 		expect(detail.token_budget.truncated).toBe(true);
 	});
 	it("Markdown sync roundtrips explicit project IDs and graph, is idempotent", async () => {

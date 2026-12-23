@@ -148,15 +148,23 @@ try {
 	assert.equal(stats.edges, 10);
 	assert.equal(stats.superseded, 1);
 	assert.equal(stats.embedding_status, "disabled");
-	http = await startHttp(service, { port: 0, uiOnly: true });
+	http = await startHttp(service, { port: 0, uiOnly: true, writable: true });
+	assert.ok(http.writeToken);
+	const tokenless = await fetch(http.address + "/api/memories", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ content: "Unauthorized synthetic write" }),
+	});
+	assert.equal(tokenless.status, 401);
 	browser = await chromium.launch({
 		...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
 		args: ["--no-sandbox"],
 		headless: true,
 	});
 	const page = await browser.newPage({
-		viewport: { width: 1280, height: 900 },
+		viewport: { width: 1440, height: 1080 },
 		deviceScaleFactor: 1,
+		colorScheme: "dark",
 	});
 	const errors = [],
 		remote = [];
@@ -178,6 +186,29 @@ try {
 	await page.getByText("Local API ready", { exact: true }).waitFor();
 	await page.getByText("10 nodes · 10 edges", { exact: true }).waitFor();
 	assert.equal(await page.locator(".graph-node").count(), 10);
+	await page.locator("#category-filter").selectOption("architecture");
+	await page
+		.locator("#graph-count")
+		.getByText(/3 nodes/)
+		.waitFor();
+	await page.locator("#category-filter").selectOption("");
+	await page.getByText("10 nodes · 10 edges", { exact: true }).waitFor();
+	await page.locator("#graph-scope").selectOption("global");
+	await page
+		.locator("#graph-count")
+		.getByText(/0 nodes/)
+		.waitFor();
+	await page.locator("#graph-scope").selectOption("");
+	await page.getByText("10 nodes · 10 edges", { exact: true }).waitFor();
+	await page.locator("#graph-query").fill("credential restoration");
+	await page.getByRole("button", { name: "Apply filters", exact: true }).click();
+	await page
+		.locator("#graph-count")
+		.getByText(/1 nodes/)
+		.waitFor();
+	await page.locator("#graph-query").fill("");
+	await page.getByRole("button", { name: "Apply filters", exact: true }).click();
+	await page.getByText("10 nodes · 10 edges", { exact: true }).waitFor();
 	await shot("01-overview.png");
 	await shot("overview-full.png", true);
 	await page
@@ -209,6 +240,157 @@ try {
 	await page.getByRole("button", { name: "Replay", exact: true }).click();
 	await page.getByText("Memories retained", { exact: true }).waitFor();
 	await shot("05-replay.png");
+	await page.getByRole("button", { name: "Curate", exact: true }).click();
+	assert.equal(await page.locator("#curate-toggle").isDisabled(), true);
+	await page.locator("#curate-auth").click();
+	await page.getByLabel("Local bearer token").fill(http.writeToken);
+	await page.getByRole("button", { name: "Connect", exact: true }).click();
+	await page.locator("#curate-toggle").waitFor();
+	await page.waitForFunction(() => !document.querySelector("#curate-toggle").disabled);
+	await page.locator("#curate-toggle").click();
+	const gate = page.locator("#curate-create-form");
+	await gate.getByLabel("Title", { exact: true }).fill("A deliberate draft");
+	await gate
+		.getByLabel("Memory content")
+		.fill("This explicit synthetic draft demonstrates protected curation.");
+	await gate.getByLabel("Namespace", { exact: true }).fill("demo");
+	const createdEvent = page.waitForResponse(
+		(r) => r.url().endsWith("/api/memories") && r.request().method() === "POST",
+	);
+	await gate.getByRole("button", { name: "Store memory" }).click();
+	const createdResponse = await createdEvent;
+	assert.equal(createdResponse.status(), 201);
+	const created = await createdResponse.json(),
+		draftId = created.id;
+	const recordUrl = http.address + "/api/memories/" + encodeURIComponent(draftId);
+	const inspect = page.locator("#inspector");
+	await inspect.getByRole("heading", { name: "A deliberate draft", exact: true }).waitFor();
+	await inspect.getByRole("button", { name: "Save revision" }).waitFor();
+	const initial = (await (await fetch(recordUrl)).json()).memory;
+	assert.equal(initial.status, "draft");
+	const authHeaders = {
+		"Content-Type": "application/json",
+		Authorization: "Bearer " + http.writeToken,
+	};
+	const concurrent = await fetch(recordUrl, {
+		method: "PATCH",
+		headers: authHeaders,
+		body: JSON.stringify({ title: "Concurrent change", expected_revision: initial.revision }),
+	});
+	assert.equal(concurrent.status, 200);
+	await inspect.getByLabel("Title", { exact: true }).fill("Stale title must not overwrite");
+	const staleEvent = page.waitForResponse(
+		(r) => r.url() === recordUrl && r.request().method() === "PATCH",
+	);
+	await inspect.getByRole("button", { name: "Save revision" }).click();
+	assert.equal((await staleEvent).status(), 409);
+	await inspect.getByText(/Revision conflict/).waitFor();
+	assert.equal((await (await fetch(recordUrl)).json()).memory.title, "Concurrent change");
+	await inspect.getByRole("button", { name: "Reload latest revision" }).click();
+	await inspect.getByRole("heading", { name: "Concurrent change", exact: true }).waitFor();
+	await inspect.getByLabel("Title", { exact: true }).fill("Reviewed synthetic memory");
+	await inspect.getByLabel("Memory content").fill("Review completed, revision guard verified.");
+	await inspect.getByLabel("Tags (comma-separated)").fill("reviewed, safe");
+	await inspect.getByLabel("Importance").selectOption("5");
+	const editEvent = page.waitForResponse(
+		(r) => r.url() === recordUrl && r.request().method() === "PATCH",
+	);
+	await inspect.getByRole("button", { name: "Save revision" }).click();
+	assert.equal((await editEvent).status(), 200);
+	await inspect.getByRole("heading", { name: "Reviewed synthetic memory", exact: true }).waitFor();
+	page.on("dialog", (dialog) => dialog.accept());
+	const confirmEvent = page.waitForResponse((r) => r.url() === recordUrl + "/confirm");
+	await inspect.getByRole("button", { name: "Confirm draft" }).click();
+	assert.equal((await confirmEvent).status(), 200);
+	await inspect.getByRole("button", { name: "Confirm draft" }).waitFor({ state: "detached" });
+	assert.equal((await (await fetch(recordUrl)).json()).memory.status, "active");
+	await inspect.getByLabel("Target memory").selectOption(ids[0]);
+	await inspect.getByLabel("Relation").selectOption("contradicts");
+	const linkEvent = page.waitForResponse((r) => r.url().endsWith("/api/links"));
+	await inspect.getByRole("button", { name: "Apply relationship" }).click();
+	assert.equal((await linkEvent).status(), 200);
+	await inspect.getByRole("button", { name: "Move to trash" }).waitFor();
+	const deleteEvent = page.waitForResponse(
+		(r) => r.url() === recordUrl && r.request().method() === "DELETE",
+	);
+	await inspect.getByRole("button", { name: "Move to trash" }).click();
+	assert.equal((await deleteEvent).status(), 200);
+	await inspect.getByRole("button", { name: "Restore memory" }).waitFor();
+	assert.ok((await (await fetch(recordUrl)).json()).memory.deleted_at != null);
+	const restoreEvent = page.waitForResponse((r) => r.url() === recordUrl + "/restore");
+	await inspect.getByRole("button", { name: "Restore memory" }).click();
+	assert.equal((await restoreEvent).status(), 200);
+	await inspect.getByRole("button", { name: "Save revision" }).waitFor();
+	assert.equal((await (await fetch(recordUrl)).json()).memory.deleted_at, null);
+	await inspect.getByRole("button", { name: "Close inspector" }).click();
+	await page.locator("#curate-create").waitFor();
+	assert.equal(
+		await page.evaluate(
+			(token) =>
+				JSON.stringify(localStorage).includes(token) ||
+				JSON.stringify(sessionStorage).includes(token),
+			http.writeToken,
+		),
+		false,
+	);
+	await shot("06-curate.png");
+	const originalPolicy = await service.store({
+		title: "HTTP retry policy",
+		content:
+			"HTTP request retry policy uses a maximum of 10 attempts and records failures in SQLite.",
+		category: "architecture",
+		namespace: "demo",
+		scope: "project",
+	});
+	await gate.getByLabel("Title", { exact: true }).fill("Changed HTTP retry policy");
+	await gate
+		.getByLabel("Memory content")
+		.fill(
+			"HTTP request retry policy uses a maximum of 20 attempts and records failures in SQLite.",
+		);
+	await gate.getByLabel("Category").selectOption("architecture");
+	await gate.getByLabel("Namespace", { exact: true }).fill("demo");
+	await gate.getByLabel("Status").selectOption("draft");
+	const suggestionEvent = page.waitForResponse(
+		(r) => r.url().endsWith("/api/memories") && r.request().method() === "POST",
+	);
+	await gate.getByRole("button", { name: "Store memory" }).click();
+	const proposed = await (await suggestionEvent).json();
+	assert.ok(
+		proposed.suggested_links.some(
+			(s) => s.target_id === originalPolicy.id && s.relation === "supersedes",
+		),
+	);
+	const proposedUrl = http.address + "/api/memories/" + encodeURIComponent(proposed.id);
+	await inspect.getByText("Proposed supersedes", { exact: true }).waitFor();
+	assert.equal(await inspect.getByRole("button", { name: "Create proposed relation" }).count(), 0);
+	const activateEvent = page.waitForResponse((r) => r.url() === proposedUrl + "/confirm");
+	await inspect.getByRole("button", { name: "Confirm draft" }).click();
+	assert.equal((await activateEvent).status(), 200);
+	await inspect.getByRole("button", { name: "Create proposed relation" }).waitFor();
+	const acceptEvent = page.waitForResponse((r) => r.url().endsWith("/api/links"));
+	await inspect.getByRole("button", { name: "Create proposed relation" }).click();
+	assert.equal((await acceptEvent).status(), 200);
+	await inspect.getByRole("button", { name: "Close inspector" }).click();
+	assert.equal(
+		(await (await fetch(http.address + "/api/memories/" + originalPolicy.id)).json()).memory
+			.superseded_by,
+		proposed.id,
+	);
+	const reindexEvent = page.waitForResponse((r) => r.url().endsWith("/api/reindex"));
+	await page.locator("#reindex-button").click();
+	assert.equal((await reindexEvent).status(), 200);
+	await page.getByRole("button", { name: "Overview", exact: true }).click();
+	await page.locator("#theme-select").selectOption("light");
+	assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
+	await shot("light.png");
+	await page.locator("#theme-select").selectOption("system");
+	assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+	await page.reload();
+	await page.getByText("Local API ready", { exact: true }).waitFor();
+	await page.getByRole("button", { name: "Curate", exact: true }).click();
+	assert.equal(await page.locator("#curate-toggle").isDisabled(), true);
+	await page.getByRole("button", { name: "Overview", exact: true }).click();
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.getByRole("button", { name: "Overview", exact: true }).click();
 	assert.equal(
@@ -216,6 +398,36 @@ try {
 		true,
 	);
 	await shot("mobile.png", true);
+	await page.setViewportSize({ width: 1440, height: 1080 });
+	for (let i = 0; i < 505; i++)
+		await service.store({
+			title: "Dense seed " + i,
+			content: "Synthetic dense graph record " + i,
+			category: "general",
+			namespace: "dense-demo",
+			scope: "project",
+		});
+	await page.locator("#graph-namespace").fill("dense-demo");
+	const denseStart = performance.now();
+	await page.locator("#graph-page-size").selectOption("500");
+	await page
+		.locator("#graph-count")
+		.getByText(/500 nodes/)
+		.waitFor();
+	const denseMs = Math.round(performance.now() - denseStart);
+	assert.equal(await page.locator(".graph-node").count(), 500);
+	await page.locator("#graph-next").click();
+	await page
+		.locator("#graph-count")
+		.getByText(/5 nodes/)
+		.waitFor();
+	assert.equal(await page.locator(".graph-node").count(), 5);
+	await page.locator("#graph-prev").click();
+	await page
+		.locator("#graph-count")
+		.getByText(/500 nodes/)
+		.waitFor();
+	assert.equal(await page.locator(".graph-node").count(), 500);
 	assert.deepEqual(errors, []);
 	assert.deepEqual(remote, []);
 	assert.deepEqual(await page.evaluate(() => window.__workbenchCspViolations), []);
@@ -234,6 +446,16 @@ try {
 				external_requests: 0,
 				browser_errors: 0,
 				csp_violations: 0,
+				curate_tokenless_denied: true,
+				stale_revision_denied: true,
+				draft_confirmed: true,
+				soft_delete_restore: true,
+				relation_and_reindex: true,
+				conflict_suggestion_review: true,
+				theme_light_and_system: true,
+				dense_nodes: 500,
+				dense_page_ms: denseMs,
+				dense_pagination: true,
 				output,
 			},
 			null,
