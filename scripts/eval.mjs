@@ -11,6 +11,7 @@ const { values } = parseArgs({
 	options: {
 		help: { type: "boolean" },
 		onnx: { type: "boolean" },
+		"onnx-model": { type: "string" },
 		scale: { type: "string" },
 		queries: { type: "string" },
 		"scale-only": { type: "string" },
@@ -26,6 +27,7 @@ if (values.help) {
 			`  node scripts/eval.mjs                     all ${queries.length} curated questions + 1,000-row scale run`,
 			"  node scripts/eval.mjs --quality-only      curated fixture, all routes + token and merge checks",
 			"  node scripts/eval.mjs --onnx --quality-only  use real locally cached ONNX, no downloads/network",
+			"  --onnx-model <id>  select a cached 384-dimensional mean-pooling model",
 			"  node scripts/eval.mjs --scale 1000,10000,50000 --queries 30   independent scale processes",
 			"  --vector-mode exact|sq8|both   opt-in SQ8 comparison (exact default)",
 			"  --strict  fail if a forbidden old decision is retrieved or if safety merge regression fails",
@@ -34,6 +36,9 @@ if (values.help) {
 	);
 } else {
 	const vectorMode = values["vector-mode"] ?? "exact";
+	if (values["onnx-model"] && !values.onnx) throw new Error("--onnx-model requires --onnx");
+	if (values.onnx && (!values["quality-only"] || values["scale-only"] || values.scale))
+		throw new Error("--onnx requires --quality-only and cannot be combined with scale options");
 	if (!["exact", "sq8", "both"].includes(vectorMode))
 		throw new Error("--vector-mode must be exact, sq8 or both");
 	const sampleCount = Number(values.queries ?? 30);
@@ -62,6 +67,7 @@ if (values.help) {
 				count: memories.length,
 				queryCount: queries.length,
 				useOnnx: values.onnx,
+				onnxModel: values["onnx-model"],
 				useSq8: sq8,
 				repetitions: 1,
 			});

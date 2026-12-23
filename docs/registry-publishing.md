@@ -16,7 +16,7 @@ npm whoami
 npm run check
 npm pack --dry-run
 npm publish --access public
-npm view memolite-mcp@3.1.1 version dist.integrity
+npm view memolite-mcp@3.1.2 version dist.integrity
 ```
 
 If the package is not yet published, the last command cannot succeed, and neither the README nor the live manifest should advertise an npm installation. Once the public registry confirms the correct version and ownership marker, the maintainer may switch to an npm descriptor of the following form (illustrative, not the current distribution):
@@ -25,7 +25,7 @@ If the package is not yet published, the last command cannot succeed, and neithe
 {
   "registryType": "npm",
   "identifier": "memolite-mcp",
-  "version": "3.1.1",
+  "version": "3.1.2",
   "transport": { "type": "stdio" }
 }
 ```

@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { memories, queries, edges, backgroundRecord } from "./corpus.mjs";
 import {
@@ -123,5 +125,20 @@ describe("coding-memory evaluator on actual adapters", () => {
 		const result = await evaluateMerges(core);
 		expect(result.false_merges, JSON.stringify(result.cases)).toBe(0);
 		expect(result.exact_duplicate_controls_passed).toBe(result.exact_duplicate_controls);
+	});
+});
+
+describe("offline ONNX benchmark CLI", () => {
+	it("rejects model selection without ONNX and misleading ONNX scale runs", () => {
+		const script = fileURLToPath(new URL("../../scripts/eval.mjs", import.meta.url));
+		for (const [args, message] of [
+			[["--onnx-model", "Xenova/all-MiniLM-L6-v2"], "--onnx-model requires --onnx"],
+			[["--onnx"], "--onnx requires --quality-only"],
+			[["--onnx", "--quality-only", "--scale-only", "1000"], "--onnx requires --quality-only"],
+		]) {
+			const result = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+			expect(result.status).not.toBe(0);
+			expect(result.stderr).toContain(message);
+		}
 	});
 });

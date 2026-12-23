@@ -112,7 +112,7 @@ Run `npx vitest run benchmarks/coding-memory-eval/eval.test.mjs` for six corpus/
 
 ## v3.1.0 · calibrated retrieval and optional SQ8 (2026-12-23)
 
-The [complete v3.1 run artifact](../benchmarks/coding-memory-eval/results-v3.1.0-20261223.json) uses the unchanged v1 corpus, exact same 137 task labels and deterministic 384-dimensional feature vectors. It is an offline routing experiment, not an evaluation of neural embedding accuracy. The cloud environment reports Node v24.24.0, linux/x64, AMD EPYC 9V74 80-Core Processor. No remote provider was called. The v3.0 artifact above is preserved; its graph ablation used unconditional expansion whereas v3.1 uses the production auto policy.
+The [complete v3.1 run artifact](https://github.com/gitxuexue/memolite-mcp/blob/1f19ebceb5eef4d91e45dd2f38fb315c30ef735d/benchmarks/coding-memory-eval/results-v3.1.0-20261223.json) uses the unchanged v1 corpus, exact same 137 task labels and deterministic 384-dimensional feature vectors. It is an offline routing experiment, not an evaluation of neural embedding accuracy. The cloud environment reports Node v24.24.0, linux/x64, AMD EPYC 9V74 80-Core Processor. No remote provider was called. A [compact summary](../benchmarks/coding-memory-eval/results-v3.1.0-summary.json) retains the aggregate metrics and a SHA-256 of the full trace at the immutable commit link. The v3.0 artifact above is preserved; its graph ablation used unconditional expansion whereas v3.1 uses the production auto policy.
 
 ### Frozen quality and safety
 
@@ -197,3 +197,35 @@ npm ci
 npm run build
 node scripts/eval.mjs --scale 1000,10000,50000 --queries 30 --vector-mode both --strict
 ```
+
+## Real cached ONNX quality baseline (v3.1.1 core, 2026-12-23)
+
+The same frozen 137-query / 128-memory / 32-edge fixture was evaluated locally using two actual q8 ONNX models, separately cached from their pinned public revisions. Both return 384-dimensional mean-pooled, normalized vectors. No query, record or label was sent to a model service; inference used the offline worker. The runs used Node 24.24.0 on Linux x64 / AMD EPYC 9V74, with the unchanged v3.1.1 retrieval core. These are synthetic task results, not a general benchmark of embedding models.
+
+| Model / route | Recall@5 | MRR@5 | Primary hit@5 | Forbidden hits |
+|---|---:|---:|---:|---:|
+| FTS-only (both runs) | 0.8212 | 0.8436 | 0.9124 | 0/12 |
+| Deterministic-vector hybrid | 0.8358 | 0.8269 | 0.9270 | 0/12 |
+| MiniLM hybrid / auto-graph | 0.8710 | 0.8809 | 0.9562 | 0/12 |
+| Multilingual MiniLM hybrid / auto-graph | 0.8856 | 0.8545 | 0.9708 | 0/12 |
+
+| Hybrid slice | Deterministic recall / MRR | MiniLM recall / MRR | Multilingual MiniLM recall / MRR |
+|---|---:|---:|---:|
+| intent (92) | 0.8533 / 0.7476 | 0.8967 / 0.8353 | 0.9185 / 0.7942 |
+| CJK (10) | 0.7500 / 1.0000 | 0.7500 / 0.9333 | 0.8000 / 1.0000 |
+
+Both strict runs exited successfully (no forbidden hits, merge-guard false merges 0/9 and exact duplicate control 1/1). The merge guard uses its separate forced-vector challenge; it is not model-specific evidence. Automatic graph expansion was attempted on 27/137 queries for both models, without a measurable quality improvement over hybrid on this fixture. The multilingual model improved CJK recall only to 0.8000, not 0.9000; the English-oriented MiniLM achieved higher overall MRR despite lower recall. Neither model replaces the current default or proves universal superiority.
+
+Model files (q8):
+- [Xenova/all-MiniLM-L6-v2, pinned revision](https://huggingface.co/Xenova/all-MiniLM-L6-v2/tree/751bff37182d3f1213fa05d7196b954e230abad9), 22,972,370-byte ONNX weights.
+- [Xenova/paraphrase-multilingual-MiniLM-L12-v2, pinned revision](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2/tree/2c4055b12046f11709e9df2c122e59ffbdc2f900), 118,308,126-byte ONNX weights.
+
+Cache the listed model's config, tokenizer and `onnx/model_quantized.onnx` separately (do not commit model files). Use `MEMOLITE_MODEL_CACHE` to select the cache root when needed. Run from the repository root:
+
+```sh
+npm run build
+node scripts/eval.mjs --onnx --quality-only --strict
+node scripts/eval.mjs --onnx --quality-only --strict --onnx-model Xenova/paraphrase-multilingual-MiniLM-L12-v2
+```
+
+[Neural summary and provenance](../benchmarks/coding-memory-eval/results-v3.1.1-onnx-summary.json), with per-model weight and full-trace SHA-256. Full traces are published as [v3.1.2 release assets](https://github.com/gitxuexue/memolite-mcp/releases/tag/v3.1.2). The evaluator never downloads models, rejects mixed ONNX/scale runs, and refuses a non-384-dimensional fixture vector.

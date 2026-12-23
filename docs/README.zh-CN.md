@@ -9,7 +9,7 @@ MemoLite 是本地优先的认知记忆 MCP 服务，把架构决策、项目惯
 Node.js 22.12+，推荐 Node 24 LTS。从 [GitHub Release](https://github.com/gitxuexue/memolite-mcp/releases) 一次安装（npm Registry 尚未发布），后续直接使用短命令：
 
 ```sh
-npm install -g https://github.com/gitxuexue/memolite-mcp/releases/download/v3.1.1/memolite-mcp-3.1.1.tgz
+npm install -g https://github.com/gitxuexue/memolite-mcp/releases/download/v3.1.2/memolite-mcp-3.1.2.tgz
 memolite doctor --no-embedding --db :memory:
 memolite init
 memolite ui --no-embedding
@@ -52,7 +52,7 @@ memolite doctor --quantize sq8
 
 ## 可复现评测
 
-137 个独立编写的合成编程场景，128 条记忆及 32 条关系。FTS5 / 混合 / 混合+图谱 Recall@5 分别为 0.8212 / 0.8358 / 0.8358；紧凑披露相比完整披露减少 74.47% 估算上下文 Token（排名 ID 完全一致）；9 组否定与数字变化对抗样本零误合并。混合检索召回率超过 FTS，数字查询 Recall@5 三条路线均为 1.000；FTS 的 MRR 仍较高，不宣称混合检索普遍优于 FTS。50,000 条记录的本轮实际测试中，原生 SQ8 保持所有已测 Top-K 顺序一致，混合检索 p95 从 401.15ms 降至 295.99ms（26.2%）；中位耗时、RSS 与数据库容量增加，较小数据集精确检索更快。默认精确检索，SQ8 显式选择。[完整数据及复现方法](benchmark.md)。
+137 个独立编写的合成编程场景，128 条记忆及 32 条关系。FTS5 / 混合 / 混合+图谱 Recall@5 分别为 0.8212 / 0.8358 / 0.8358；紧凑披露相比完整披露减少 74.47% 估算上下文 Token（排名 ID 完全一致）；9 组否定与数字变化对抗样本零误合并。混合检索召回率超过 FTS，数字查询 Recall@5 三条路线均为 1.000；FTS 的 MRR 仍较高，不宣称混合检索普遍优于 FTS。50,000 条记录的本轮实际测试中，原生 SQ8 保持所有已测 Top-K 顺序一致，混合检索 p95 从 401.15ms 降至 295.99ms（26.2%）；中位耗时、RSS 与数据库容量增加，较小数据集精确检索更快。默认精确检索，SQ8 显式选择。[完整数据及复现方法](benchmark.md)。 同一合成语料上，实际离线 q8 ONNX MiniLM 的混合 Recall@5/MRR@5 为 0.8710/0.8809，多语 MiniLM 为 0.8856/0.8545；CJK 召回分别为 0.7500 和 0.8000。[神经模型对照及权衡](benchmark.md#real-cached-onnx-quality-baseline-v311-core-2026-12-23)。
 
 ## 技术定位
 

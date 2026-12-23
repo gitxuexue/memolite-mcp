@@ -44,10 +44,11 @@ const disabledEmbedder = {
 	async close() {},
 };
 
-async function makeEmbedder(useOnnx, core) {
+async function makeEmbedder(useOnnx, core, onnxModel) {
 	if (!useOnnx) return deterministicEmbedder;
 	const embedder = core.createEmbedder({
 		provider: "onnx",
+		model: onnxModel,
 		offline: true,
 		inferenceTimeout: 30_000,
 	});
@@ -335,6 +336,7 @@ export async function runEvaluation({
 	queryCount = queries.length,
 	repetitions = 1,
 	useOnnx = false,
+	onnxModel,
 	details = true,
 	disclosure = true,
 	useSq8 = false,
@@ -342,6 +344,7 @@ export async function runEvaluation({
 	const core = await import("../../dist/index.js");
 	if (!Number.isInteger(count) || count < memories.length || count > 50_000)
 		throw new Error("Fixture count must be between curated corpus size and 50,000.");
+	if (onnxModel && !useOnnx) throw new Error("onnxModel requires useOnnx");
 	if (useOnnx && count > memories.length)
 		throw new Error(
 			"--onnx is restricted to curated quality evaluation. Scale runs use the deterministic baseline.",
@@ -355,7 +358,7 @@ export async function runEvaluation({
 	let embedder;
 	try {
 		const repository = new core.Repository(database, { sq8: useSq8 });
-		embedder = await makeEmbedder(useOnnx, core);
+		embedder = await makeEmbedder(useOnnx, core, onnxModel);
 		const { idToKey, insertion_ms } = await seed(repository, database, count, embedder, core);
 		const afterSeedRss = currentRss();
 		rssSample();

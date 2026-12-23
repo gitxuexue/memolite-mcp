@@ -4,6 +4,9 @@ First run scripts/workbench-pulse-demo.mjs (or workbench-live-demo.mjs). The sna
 with synthetic seed records, keyword/graph search, and the production HTTP UI.
 The visual labels are explicit; no inference or user data is simulated.
 Requires Pillow: python scripts/render-workbench-demo.py [frames dir] [assets dir]
+For the compact README GIF, run after rendering:
+  gifsicle -O3 --lossy=30 --colors 128 workbench-demo.gif -o compact.gif
+The v3.1.1 source frames retain their original dimensions and timing.
 """
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont

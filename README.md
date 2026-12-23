@@ -34,7 +34,7 @@ MemoLite stores durable architecture decisions, conventions, preferences and deb
 Node.js **22.12+**; Node 24 LTS recommended. [Download the public Release package](https://github.com/gitxuexue/memolite-mcp/releases) (npm Registry is not yet published). Install once, then use the short CLI:
 
 ```sh
-npm install -g https://github.com/gitxuexue/memolite-mcp/releases/download/v3.1.1/memolite-mcp-3.1.1.tgz
+npm install -g https://github.com/gitxuexue/memolite-mcp/releases/download/v3.1.2/memolite-mcp-3.1.2.tgz
 memolite doctor --no-embedding --db :memory:
 memolite init
 memolite ui --no-embedding
@@ -72,7 +72,7 @@ If your client cannot resolve the executable through PATH, use the absolute inst
 <summary>Run once without global installation</summary>
 
 ```sh
-npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v3.1.1/memolite-mcp-3.1.1.tgz memolite doctor --no-embedding --db :memory:
+npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v3.1.2/memolite-mcp-3.1.2.tgz memolite doctor --no-embedding --db :memory:
 ```
 
 Use a persistent installation if you want the lifecycle hooks to invoke the CLI later.
@@ -200,7 +200,7 @@ A mild project-origin preference (1.08×) favors local relevance. Missing routes
 | Hybrid | 0.8358 | 0.8269 |
 | Hybrid + automatic graph | 0.8358 | 0.8269 |
 
-Compact disclosure used 74.47% fewer estimated context tokens than full disclosure for the same ranked IDs; no forbidden historical record appeared in the 12 adversarial queries, and 0 of 9 negative/number-change pairs were falsely merged. Hybrid recall exceeds FTS-only recall, while FTS retains higher MRR; automatic graph expansion is deliberately gated, not claimed as a universal improvement. Numeric Recall@5 is 1.000 across routes. In the 50,000-row fixture, opt-in native SQ8 preserved every tested top-K order and lowered hybrid p95 from 401.15 to 295.99 ms (26.2%); the median and measured RSS increased, and smaller exact workloads were faster. Exact remains the default. [Reproduce the evaluation](docs/benchmark.md) with `npm run eval`.
+Compact disclosure used 74.47% fewer estimated context tokens than full disclosure for the same ranked IDs; no forbidden historical record appeared in the 12 adversarial queries, and 0 of 9 negative/number-change pairs were falsely merged. Hybrid recall exceeds FTS-only recall, while FTS retains higher MRR; automatic graph expansion is deliberately gated, not claimed as a universal improvement. Numeric Recall@5 is 1.000 across routes. In the 50,000-row fixture, opt-in native SQ8 preserved every tested top-K order and lowered hybrid p95 from 401.15 to 295.99 ms (26.2%); the median and measured RSS increased, and smaller exact workloads were faster. Exact remains the default. [Reproduce the evaluation](docs/benchmark.md) with `npm run eval`. With actual offline q8 ONNX on the same fixture, MiniLM hybrid Recall@5/MRR@5 was 0.8710/0.8809 and multilingual MiniLM 0.8856/0.8545; CJK recall was 0.7500 and 0.8000 respectively. [Neural baseline and tradeoffs](docs/benchmark.md#real-cached-onnx-quality-baseline-v311-core-2026-12-23).
 
 ## Two layers of memory
 

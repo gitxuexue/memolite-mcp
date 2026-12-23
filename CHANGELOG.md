@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.2
+
+- Reduce the workbench demo GIF footprint while preserving all six screens, original dimensions and 15-second duration.
+- Keep compact frozen benchmark summaries with checksummed complete traces in immutable Git history or release assets.
+- Add actual offline q8 ONNX quality comparisons and explicit cached model selection to the evaluator; reject mixed neural and scale runs.
+- Retain the manual GitHub Release installation route and MCP registry metadata. No production search, storage, hooks, or default model changes.
+
 ## 3.1.1
 
 - Use a standard macOS 15 Intel runner for the required macOS release check; preserve all test and packaging gates.

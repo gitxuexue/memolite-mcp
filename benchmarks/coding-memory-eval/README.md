@@ -41,6 +41,12 @@ Rows receive deterministic UUIDs based on fixture keys and an equal fixed histor
 
 No quality threshold promises are made from the scores. The optional strict mode fails on safety regressions (forbidden historical results or erroneous merge); report misses and ranking trade-offs without changing the corpus to improve results.
 
+## Frozen v3.1 results
+
+[Compact summary](results-v3.1.0-summary.json) · [Full per-query trace at the immutable v3.1.1 commit](https://github.com/gitxuexue/memolite-mcp/blob/1f19ebceb5eef4d91e45dd2f38fb315c30ef735d/benchmarks/coding-memory-eval/results-v3.1.0-20261223.json). The summary retains the aggregate quality, slice and latency metrics, scale comparisons and the SHA-256 of the trace. Reproducing the fixture locally does not modify the frozen results.
+
+[Real ONNX summary](results-v3.1.1-onnx-summary.json) · [Model details and observed tradeoffs](../../docs/benchmark.md#real-cached-onnx-quality-baseline-v311-core-2026-12-23).
+
 ## Reproduce
 
 From the repository root:
@@ -53,7 +59,9 @@ node scripts/eval.mjs --scale 1000,10000,50000 --queries 30 --strict
 # Independent exact and opt-in SQ8 processes with fully prepared sidecar
 node scripts/eval.mjs --scale 1000,10000,50000 --queries 30 --vector-mode both --strict
 # Optional actual ONNX, only when the default public model is already cached
-node scripts/eval.mjs --onnx --quality-only
+node scripts/eval.mjs --onnx --quality-only --strict
+# Optional other cached 384-dimensional mean-pooling model
+node scripts/eval.mjs --onnx --quality-only --strict --onnx-model Xenova/paraphrase-multilingual-MiniLM-L12-v2
 ```
 
 Quality output includes per-query miss IDs for examination, route-level and slice-level metrics, context comparison and all merge outcomes. Scale output includes aggregate route metrics, sample counts, RSS, insertion time, backend identity, separate direct thresholded vector-search latency, and SQLite/Float32/sidecar bytes. Comparison reports the number of exactly identical ordered top-K lists and mean preservation of the exact candidates. SQ8 uses Int8 codes for approximate candidate generation and authoritative Float32 reranking; the sidecar adds storage, not a reduction of authoritative vector or total database bytes. SQ8 build/warm-up costs are measured separately. Redirect stdout to a local JSON file to compare runs; no fixture, model cache or benchmark result is uploaded anywhere.

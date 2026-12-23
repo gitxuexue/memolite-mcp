@@ -18,3 +18,6 @@ coverage/
 
 # SQLite ancillary files
 *.ses
+
+# Local full benchmark traces
+benchmarks/**/results-*-full.json
