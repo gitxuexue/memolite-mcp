@@ -61,7 +61,7 @@
     "@hono/node-server": "2.1.13",
     "@modelcontextprotocol/hono": "2.0.2",
     "@modelcontextprotocol/server": "2.6.0",
-    "better-sqlite3": "12.11.1",
+    "better-sqlite3": "13.2.0",
     "hono": "4.13.28",
     "zod": "4.6.7"
   },
