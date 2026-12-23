@@ -59,6 +59,8 @@ export const SearchSchema = z.object({
 	touch: z.boolean().default(true),
 	detail: z.enum(["compact", "standard", "full"]).default("compact"),
 	max_tokens: z.number().int().min(100).max(20000).default(3000),
+	min_semantic_similarity: z.number().min(0).max(1).optional(),
+	graph_mode: z.enum(["auto", "off", "always"]).optional(),
 });
 export const UpdateSchema = z.object({
 	id: Id,

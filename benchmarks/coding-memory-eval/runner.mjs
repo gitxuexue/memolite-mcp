@@ -44,17 +44,6 @@ const disabledEmbedder = {
 	async close() {},
 };
 
-/** For the two non-graph ablations, keep the same real backend and ranker but disable graph candidate expansion. */
-function withoutGraph(repository) {
-	return new Proxy(repository, {
-		get(target, property) {
-			if (property === "graphNeighbors") return () => [];
-			const value = Reflect.get(target, property, target);
-			return typeof value === "function" ? value.bind(target) : value;
-		},
-	});
-}
-
 async function makeEmbedder(useOnnx, core) {
 	if (!useOnnx) return deterministicEmbedder;
 	const embedder = core.createEmbedder({
@@ -110,11 +99,16 @@ async function seed(repository, database, count, embedder, core) {
 }
 
 function createRoutes(repository, embedder, core) {
-	const noGraph = withoutGraph(repository);
 	return {
-		fts_only: new core.MemoryService(noGraph, disabledEmbedder, ":memory:"),
-		hybrid: new core.MemoryService(noGraph, embedder, ":memory:"),
-		hybrid_graph: new core.MemoryService(repository, embedder, ":memory:"),
+		fts_only: new core.MemoryService(repository, disabledEmbedder, ":memory:", undefined, [], {
+			graphMode: "off",
+		}),
+		hybrid: new core.MemoryService(repository, embedder, ":memory:", undefined, [], {
+			graphMode: "off",
+		}),
+		hybrid_graph: new core.MemoryService(repository, embedder, ":memory:", undefined, [], {
+			graphMode: "auto",
+		}),
 	};
 }
 
@@ -149,6 +143,8 @@ async function executeRoutes(routes, idToKey, selected, repetitions, rssSample, 
 		const slices = new Map();
 		const misses = [];
 		const modeCounts = {};
+		const graphReasons = {};
+		let graphAttempts = 0;
 		let orderedStable = 0;
 		const firstOrders = new Map();
 		for (let repetition = 0; repetition < repetitions; repetition++) {
@@ -169,9 +165,12 @@ async function executeRoutes(routes, idToKey, selected, repetitions, rssSample, 
 							returned,
 							forbidden_hit: !!scored.forbiddenHit,
 						});
-					firstOrders.set(query.key, returned.join("|"));
+					firstOrders.set(query.key, returned);
+					const graphReason = response.retrieval?.graph_reason ?? "legacy";
+					graphReasons[graphReason] = (graphReasons[graphReason] ?? 0) + 1;
+					if (response.retrieval?.graph_attempted) graphAttempts++;
 					modeCounts[response.mode] = (modeCounts[response.mode] ?? 0) + 1;
-				} else if (firstOrders.get(query.key) === returned.join("|")) orderedStable++;
+				} else if (firstOrders.get(query.key)?.join("|") === returned.join("|")) orderedStable++;
 				rssSample();
 			}
 		}
@@ -182,6 +181,9 @@ async function executeRoutes(routes, idToKey, selected, repetitions, rssSample, 
 			),
 			latency: summarizeLatency(latencies),
 			result_modes: modeCounts,
+			graph_reasons: graphReasons,
+			graph_attempts: graphAttempts,
+			ordered_result_ids: Object.fromEntries(firstOrders),
 			repeated_order_matches: repetitions > 1 ? orderedStable : null,
 			repeated_order_comparisons: repetitions > 1 ? (repetitions - 1) * selected.length : null,
 			...(includeDetails ? { misses } : {}),
@@ -275,6 +277,58 @@ export async function evaluateMerges(core) {
 	};
 }
 
+/** Measure actual vector index separately from full MemoryService routes. */
+async function vectorProbe(repository, embedder, selected, idToKey, rssSample) {
+	const vectors = await embedder.embedBatch(selected.map((item) => item.query));
+	if (vectors.some((value) => !value)) throw new Error("Vector probe lost an embedding");
+	const queriesToMeasure = selected.map((item, index) => ({
+		key: item.key,
+		vector: vectors[index],
+	}));
+	const filter = { namespace: "coding-eval" };
+	const floor = embedder.model === deterministicModel ? 0.15 : 0.25;
+	for (const item of queriesToMeasure.slice(0, 3))
+		repository.semantic(item.vector, embedder.model, filter, 15, floor);
+	const latency = [];
+	const orders = {};
+	for (const item of queriesToMeasure) {
+		const begin = performance.now();
+		const hits = repository.semantic(item.vector, embedder.model, filter, 15, floor);
+		latency.push(performance.now() - begin);
+		orders[item.key] = hits.map((hit) => idToKey.get(hit.id) ?? "unknown-id");
+		rssSample();
+	}
+	return {
+		min_similarity: floor,
+		top_k: 15,
+		latency: summarizeLatency(latency),
+		ordered_result_ids: orders,
+	};
+}
+
+function vectorStorage(database) {
+	const raw = database
+		.prepare(
+			"SELECT COALESCE(SUM(length(embedding)),0) bytes FROM memories WHERE embedding IS NOT NULL",
+		)
+		.get().bytes;
+	const hasSidecar = database
+		.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_vectors_sq8'")
+		.get();
+	const sidecar = hasSidecar
+		? database.prepare("SELECT COALESCE(SUM(length(bytes)),0) bytes FROM memory_vectors_sq8").get()
+				.bytes
+		: 0;
+	const pageSize = database.pragma("page_size", { simple: true });
+	const pages = database.pragma("page_count", { simple: true });
+	return {
+		float32_bytes: raw,
+		sq8_code_bytes: sidecar,
+		sqlite_allocated_bytes: pages * pageSize,
+		note: "SQ8 retains authoritative Float32 vectors and adds a quantized sidecar; code bytes exclude row/index metadata.",
+	};
+}
+
 /** Execute a quality or scale run using a fresh in-memory SQLite database. */
 export async function runEvaluation({
 	count = memories.length,
@@ -283,6 +337,7 @@ export async function runEvaluation({
 	useOnnx = false,
 	details = true,
 	disclosure = true,
+	useSq8 = false,
 } = {}) {
 	const core = await import("../../dist/index.js");
 	if (!Number.isInteger(count) || count < memories.length || count > 50_000)
@@ -299,11 +354,30 @@ export async function runEvaluation({
 	const database = core.openDatabase(":memory:");
 	let embedder;
 	try {
-		const repository = new core.Repository(database);
+		const repository = new core.Repository(database, { sq8: useSq8 });
 		embedder = await makeEmbedder(useOnnx, core);
 		const { idToKey, insertion_ms } = await seed(repository, database, count, embedder, core);
 		const afterSeedRss = currentRss();
 		rssSample();
+		let warmup = null;
+		if (useSq8) {
+			const start = performance.now();
+			let status;
+			for (let batch = 0; batch < Math.ceil(count / 10000) + 3; batch++) {
+				status = await repository.prepareSq8(10000);
+				rssSample();
+				if (status.status === "ready" && status.missing === 0) break;
+				if (!status.processed || status.status === "fallback")
+					throw new Error(`SQ8 sidecar warmup incomplete: ${status.status}`);
+			}
+			if (status?.status !== "ready" || status.missing !== 0)
+				throw new Error("SQ8 warmup did not index complete corpus");
+			warmup = {
+				...status,
+				duration_ms: round(performance.now() - start, 3),
+				rss_after_mib: mib(currentRss()),
+			};
+		}
 		const routes = createRoutes(repository, embedder, core);
 		const selected = queryCount >= queries.length ? queries : selectQueries(queryCount);
 		const routeResults = await executeRoutes(
@@ -315,6 +389,10 @@ export async function runEvaluation({
 			details,
 		);
 		const tokenResult = disclosure ? await evaluateDisclosure(routes.hybrid_graph, selected) : null;
+		const vectorResult = await vectorProbe(repository, embedder, selected, idToKey, rssSample);
+		const diagnostics = repository.diagnostics();
+		if (useSq8 && diagnostics.vector_strategy !== "sq8")
+			throw new Error(`SQ8 benchmark fell back to ${diagnostics.vector_strategy ?? "unknown"}`);
 		rssSample();
 		const stats = repository.stats();
 		return {
@@ -329,6 +407,14 @@ export async function runEvaluation({
 			},
 			storage_schema: repository.diagnostics().schema_version,
 			vector_backend: repository.vectorBackend,
+			requested_vector_strategy: useSq8 ? "sq8" : "exact",
+			actual_vector_strategy: diagnostics.vector_strategy ?? repository.vectorBackend,
+			sq8_coarse_backend: diagnostics.sq8_coarse_backend ?? null,
+			sq8_readiness_cache_hits: diagnostics.sq8_readiness_cache_hits ?? null,
+			sq8_readiness_cache_entries: diagnostics.sq8_readiness_cache_entries ?? null,
+			sq8_warmup: warmup,
+			vector_storage: vectorStorage(database),
+			vector_probe: vectorResult,
 			actual_database_rows: stats.total,
 			embedding: {
 				provider: useOnnx ? "real-cached-offline-onnx" : "deterministic-hashed-text-features",

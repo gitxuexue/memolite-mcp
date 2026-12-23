@@ -8,6 +8,8 @@ import {
 	withArtifactLock,
 } from "../ingestion/lifecycle-fs.js";
 
+import { CLAUDE_EVENT_MAP, CURSOR_EVENT_MAP } from "../ingestion/hook-adapters.js";
+
 type JsonObject = Record<string, unknown>;
 export interface LifecycleInitOptions {
 	root: string;
@@ -26,13 +28,9 @@ export interface LifecycleInitResult {
 }
 
 const settingsLimit = 2 * 1024 * 1024;
-const eventCommands = {
-	SessionStart: "session-start",
-	PostToolUse: "post-tool-success",
-	PostToolUseFailure: "post-tool-failure",
-	UserPromptSubmit: "user-prompt",
-} as const;
+const eventCommands = CLAUDE_EVENT_MAP;
 export const CLAUDE_LIFECYCLE_EVENTS = Object.keys(eventCommands);
+export const CURSOR_LIFECYCLE_EVENTS = Object.keys(CURSOR_EVENT_MAP);
 
 function object(value: unknown): JsonObject {
 	if (!value || typeof value !== "object" || Array.isArray(value))
@@ -108,7 +106,7 @@ async function markerExists(root: string, name: string): Promise<boolean> {
 		const marker = await lstat(join(root, name));
 		if (marker.isSymbolicLink())
 			throw new Error("Claude Code project marker cannot be a symbolic link.");
-		return name === ".claude" ? marker.isDirectory() : marker.isFile();
+		return name === ".claude" || name === ".cursor" ? marker.isDirectory() : marker.isFile();
 	} catch (error) {
 		if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
 		throw error;
@@ -175,11 +173,123 @@ async function configureClaude(options: LifecycleInitOptions): Promise<Lifecycle
 	return withArtifactLock(lock, inspect);
 }
 
-/** No native writes except detected Claude Code project-local settings. Other
- * clients may invoke the generic CLI event adapter explicitly; never guess their
- * native configuration schema.
- *
- * Official wire contract: https://code.claude.com/docs/en/hooks
+/** Current Cursor-compatible Agents Window project hook schema (version 1).
+ * Only the documented events we normalize, with a Shell matcher. Project
+ * command hooks execute from project root; --root . avoids shell-specific
+ * environment expansion (the incoming workspace root is still verified).
+ */
+function cursorEntry(event: keyof typeof CURSOR_EVENT_MAP) {
+	const base = {
+		command: `memolite-mcp hook cursor ${CURSOR_EVENT_MAP[event]} --root . --apply --no-embedding`,
+		timeout: 5,
+		failClosed: false,
+	};
+	return event === "postToolUse" || event === "postToolUseFailure"
+		? { ...base, matcher: "Shell" }
+		: base;
+}
+export function mergeCursorLifecycleSettings(existing: Buffer | null): {
+	text: string;
+	changed: boolean;
+} {
+	const previous = existing
+		? new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(existing)
+		: "";
+	const settings = previous.trim()
+		? object(JSON.parse(previous.replace(/^\uFEFF/, "")))
+		: { version: 1 };
+	if (settings.version !== 1) throw new Error("Unsupported Cursor lifecycle settings version.");
+	const hooks = Object.hasOwn(settings, "hooks") ? object(settings.hooks) : {};
+	let changed = false;
+	for (const event of Object.keys(CURSOR_EVENT_MAP) as (keyof typeof CURSOR_EVENT_MAP)[]) {
+		const desired = cursorEntry(event);
+		const group = hooks[event] ?? [];
+		if (!Array.isArray(group)) throw new Error("Existing Cursor hook event is not an array.");
+		const existingCommands = group
+			.map(object)
+			.filter(
+				(handler) =>
+					typeof handler.command === "string" &&
+					/\bmemolite(?:-mcp)?\b[^\n]*\bhook\b/.test(handler.command),
+			);
+		if (existingCommands.length) {
+			if (
+				existingCommands.length !== 1 ||
+				JSON.stringify(existingCommands[0]) !== JSON.stringify(desired)
+			) {
+				throw new Error("Existing MemoLite Cursor hook differs; refusing duplicate.");
+			}
+			continue;
+		}
+		hooks[event] = [...group, desired];
+		changed = true;
+	}
+	settings.hooks = hooks;
+	return { text: changed ? JSON.stringify(settings, null, 2) + "\n" : previous, changed };
+}
+
+async function configureCursor(options: LifecycleInitOptions): Promise<LifecycleInitResult> {
+	const root = await realpath(options.root);
+	const detected = await markerExists(root, ".cursor");
+	const pathname = join(root, ".cursor", "hooks.json");
+	const base = { client: "cursor", detected, path: pathname, events: CURSOR_LIFECYCLE_EVENTS };
+	if (!detected)
+		return {
+			...base,
+			status: "not-detected",
+			message: "No project-local .cursor directory detected; configure the client first.",
+		};
+	const path = await projectArtifact(root, ".cursor/hooks.json", !!options.apply);
+	const inspect = async (): Promise<LifecycleInitResult> => {
+		const previous = await snapshotArtifact(path, settingsLimit);
+		let desired: { text: string; changed: boolean };
+		try {
+			desired = mergeCursorLifecycleSettings(previous?.bytes ?? null);
+		} catch {
+			return {
+				...base,
+				status: "conflict",
+				message:
+					"Existing Cursor hooks are malformed, version unsupported, or MemoLite hook differs; no changes made.",
+			};
+		}
+		if (!desired.changed)
+			return {
+				...base,
+				status: "unchanged",
+				message: "Matching Cursor lifecycle hooks are already configured.",
+			};
+		if (!options.apply)
+			return {
+				...base,
+				status: "preview",
+				message:
+					"Would append four Cursor-compatible project hooks. Explicit apply and an installed local memolite-mcp CLI are required.",
+			};
+		let backup: string | undefined;
+		if (previous) {
+			const hidden = dirname(await projectArtifact(root, ".memolite/compiler.lock", true));
+			backup = join(hidden, `cursor-hooks-${randomUUID()}.json.bak`);
+			await writeFile(backup, previous.bytes, { flag: "wx", mode: 0o600 });
+		}
+		await replaceArtifact(path, previous, Buffer.from(desired.text), settingsLimit);
+		return {
+			...base,
+			status: "applied",
+			backup,
+			message:
+				"Cursor-compatible project hooks added. Review the hook settings in the client; keep private backups out of Git. Do not share project hooks without review.",
+		};
+	};
+	if (!options.apply) return inspect();
+	const lock = await projectArtifact(root, ".cursor/.memolite-hooks.lock", true);
+	return withArtifactLock(lock, inspect);
+}
+
+/** Native writes only to detected Claude Code or Cursor-compatible project-local settings.
+ * Other clients may invoke the generic event adapter explicitly.
+ * Official contracts: https://code.claude.com/docs/en/hooks
+ * and https://cursor.com/docs/hooks (current redirect: Agents Window hooks).
  */
 export async function configureLifecycleHooks(
 	options: LifecycleInitOptions,
@@ -189,6 +299,7 @@ export async function configureLifecycleHooks(
 	const results: LifecycleInitResult[] = [];
 	for (const client of clients) {
 		if (client === "claude-code") results.push(await configureClaude(options));
+		else if (client === "cursor") results.push(await configureCursor(options));
 		else
 			results.push({
 				client,

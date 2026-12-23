@@ -1,0 +1,166 @@
+/* MemoLite curate */
+/* v3 workbench controls and opt-in curation. */
+.theme-switch select {
+	font-size: 11px;
+	padding: 7px 9px;
+}
+.graph-filters {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 8px 10px;
+	margin-bottom: 12px;
+}
+.graph-filters label,
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	color: var(--muted);
+	font-size: 12px;
+	min-width: 0;
+}
+.graph-filters input,
+.graph-filters select {
+	width: 100%;
+}
+.graph-filters button {
+	justify-self: start;
+}
+.graph-controls {
+	flex-wrap: wrap;
+}
+#graph {
+	touch-action: none;
+	cursor: grab;
+}
+#graph:active {
+	cursor: grabbing;
+}
+.graph-edge.dense {
+	opacity: 0.35;
+	stroke-width: 0.7;
+}
+.graph-pagination {
+	display: flex;
+	gap: 8px;
+	justify-content: space-between;
+	align-items: center;
+	padding-top: 14px;
+}
+.graph-pagination span {
+	font-size: 11px;
+	color: var(--muted);
+	text-align: center;
+}
+.curate-gate {
+	margin-bottom: 18px;
+}
+.curate-stack {
+	display: grid;
+	gap: 18px;
+}
+.curate-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 9px;
+	align-items: flex-end;
+	margin: 12px 0;
+}
+.curate-actions label {
+	flex: 1;
+	min-width: 150px;
+}
+.editor-form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 13px;
+	margin-top: 14px;
+}
+.editor-form .button {
+	justify-self: start;
+}
+.editor-form textarea,
+.field textarea {
+	resize: vertical;
+	min-height: 90px;
+	width: 100%;
+	font: inherit;
+	background: #0e1a2b;
+	color: var(--text);
+	border: 1px solid #33465c;
+	border-radius: 8px;
+	padding: 11px;
+	line-height: 1.6;
+}
+.editor-form .field input,
+.editor-form .field select {
+	width: 100%;
+}
+.editor-form .field textarea:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+}
+.editor-form h3 {
+	margin: 8px 0 0;
+}
+.relationship-form {
+	margin-top: 18px;
+	border-top: 1px solid var(--line);
+	padding-top: 15px;
+}
+.operation-status {
+	min-height: 1em;
+	color: var(--accent);
+	font-size: 12px;
+	line-height: 1.5;
+	margin: 9px 0;
+	overflow-wrap: anywhere;
+}
+.operation-status.failure {
+	color: var(--bad);
+}
+.button.danger {
+	background: #3b242d;
+	color: #ffd1d3;
+	border-color: #824955;
+}
+.button.danger:hover {
+	background: #55303d;
+}
+.conflict-card {
+	border-left: 3px solid var(--bad);
+	padding-left: 14px;
+}
+.conflict-card .button {
+	margin: 5px 5px 5px 0;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+	.topbar {
+		height: auto;
+		min-height: 65px;
+		flex-wrap: wrap;
+		padding: 9px 0;
+	}
+	.top-actions {
+		flex-wrap: wrap;
+		max-width: 100%;
+	}
+	.graph-filters {
+		grid-template-columns: 1fr 1fr;
+	}
+	.graph-pagination .button {
+		padding: 6px 8px;
+		font-size: 11px;
+	}
+	.theme-switch select {
+		max-width: 78px;
+	}
+	.curate-actions .button {
+		white-space: normal;
+	}
+	.curate-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

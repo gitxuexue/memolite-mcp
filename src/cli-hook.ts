@@ -1,35 +1,8 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import {
-	normalizeClaudeHookEvent,
-	runLifecycleHook,
-	type LifecycleEvent,
-} from "./ingestion/hooks.js";
+import { runLifecycleHook } from "./ingestion/hooks.js";
+import { getHookAdapter } from "./ingestion/hook-adapters.js";
 import type { MemoryService } from "./engine/memory-service.js";
-
-/** Validate the narrow event contract without loading a general schema runtime in the hot path. */
-function genericEvent(raw: unknown): LifecycleEvent {
-	if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw Error("Invalid lifecycle event");
-	const data = raw as Record<string, unknown>;
-	if (
-		typeof data.sessionId !== "string" ||
-		(data.workspace !== undefined && typeof data.workspace !== "string")
-	)
-		throw Error("Invalid lifecycle identity");
-	const base = {
-		sessionId: data.sessionId,
-		...(typeof data.workspace === "string" ? { workspace: data.workspace } : {}),
-	};
-	if (data.kind === "session-start") return { ...base, kind: data.kind };
-	if (
-		(data.kind === "post-tool-failure" || data.kind === "post-tool-success") &&
-		typeof data.command === "string"
-	)
-		return { ...base, kind: data.kind, command: data.command };
-	if (data.kind === "user-prompt" && typeof data.prompt === "string")
-		return { ...base, kind: data.kind, prompt: data.prompt };
-	throw Error("Invalid lifecycle event payload");
-}
 
 /** The failure-only fast path deliberately never opens SQLite or loads an embedding backend. */
 export async function runHookCli(
@@ -39,22 +12,34 @@ export async function runHookCli(
 	apply: boolean,
 	dbPath?: string,
 ) {
-	const chunks: Buffer[] = [];
-	let total = 0;
-	for await (const chunk of process.stdin) {
-		const b = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-		total += b.length;
-		if (total > 64 * 1024) throw Error("Hook payload exceeds 64KiB");
-		chunks.push(b);
+	const adapter = getHookAdapter(agent);
+	let event: ReturnType<typeof adapter.normalize>;
+	try {
+		const chunks: Buffer[] = [];
+		let total = 0;
+		for await (const chunk of process.stdin) {
+			const b = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+			total += b.length;
+			if (total > 64 * 1024) throw Error("Hook payload exceeds 64KiB");
+			chunks.push(b);
+		}
+		let raw: unknown;
+		try {
+			raw = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+		} catch {
+			throw Error("Invalid hook JSON payload");
+		}
+		event = adapter.normalize(raw);
+	} catch (error) {
+		// Native hooks must never accidentally block the user's agent or expose
+		// credential-bearing parse errors. Generic callers retain explicit errors.
+		if (adapter.native) return adapter.format(undefined, kind, "Invalid hook payload");
+		throw error;
 	}
-	const raw = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-	const event = agent === "claude-code" ? normalizeClaudeHookEvent(raw) : genericEvent(raw);
 	if (!event || event.kind !== kind)
-		return agent === "claude-code"
-			? {}
-			: { state: "ignored", reason: "Unsupported or mismatched event" };
+		return adapter.format(undefined, kind, "Unsupported or mismatched event");
 	if (kind !== "session-start" && !apply)
-		return agent === "claude-code" ? {} : { state: "ignored", reason: "Explicit --apply required" };
+		return adapter.format(undefined, kind, "Explicit --apply required");
 	let db: import("better-sqlite3").Database | undefined;
 	let repo: import("./db/repository.js").Repository | undefined;
 	let service: MemoryService | undefined;
@@ -103,16 +88,10 @@ export async function runHookCli(
 				return service.store(input);
 			},
 		});
-		return agent === "claude-code"
-			? result.additionalContext
-				? {
-						hookSpecificOutput: {
-							hookEventName: "SessionStart",
-							additionalContext: result.additionalContext,
-						},
-					}
-				: {}
-			: result;
+		return adapter.format(result, kind);
+	} catch (error) {
+		if (adapter.native) return adapter.format(undefined, kind, "Lifecycle operation failed");
+		throw error;
 	} finally {
 		if (service) await service.embedder.close();
 		if (db?.open) db.close();

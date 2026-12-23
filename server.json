@@ -2,17 +2,17 @@
 	"$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
 	"name": "io.github.gitxuexue/memolite-mcp",
 	"title": "MemoLite",
-	"description": "Federated local coding memory, lifecycle capture, hybrid retrieval, and a curated knowledge graph.",
+	"description": "Local coding memory: federated SQLite, hybrid recall, lifecycle hooks and live graph workbench.",
 	"repository": {
 		"url": "https://github.com/gitxuexue/memolite-mcp",
 		"source": "github"
 	},
-	"version": "3.0.0",
-	"websiteUrl": "https://github.com/gitxuexue/memolite-mcp#quick-start",
+	"version": "3.1.0",
+	"websiteUrl": "https://github.com/gitxuexue/memolite-mcp/tree/v3.1.0#quick-start",
 	"_meta": {
 		"io.modelcontextprotocol.registry/publisher-provided": {
 			"distribution": "manual",
-			"installation": "https://github.com/gitxuexue/memolite-mcp/releases",
+			"installation": "https://github.com/gitxuexue/memolite-mcp/releases/tag/v3.1.0",
 			"note": "GitHub release tarball or source build. No npm registry package or hosted remote is advertised."
 		}
 	}

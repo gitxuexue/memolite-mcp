@@ -109,3 +109,91 @@ node scripts/eval.mjs --onnx --quality-only --strict
 The v3 scale run above used only the deterministic vector baseline. The earlier independently observed real ONNX smoke test remains documented above; this particular v3 cloud workspace had no cached model, so no new model-quality scores are reported. The optional ONNX evaluation fails clearly if its local assets are unavailable rather than silently switching to the synthetic route or downloading models.
 
 Run `npx vitest run benchmarks/coding-memory-eval/eval.test.mjs` for six corpus/metric/real-adapter evaluator regression tests. The strict evaluator exits nonzero if forbidden historical records appear or the merge-guard controls fail.
+
+## v3.1.0 · calibrated retrieval and optional SQ8 (2026-12-23)
+
+The [complete v3.1 run artifact](../benchmarks/coding-memory-eval/results-v3.1.0-20261223.json) uses the unchanged v1 corpus, exact same 137 task labels and deterministic 384-dimensional feature vectors. It is an offline routing experiment, not an evaluation of neural embedding accuracy. The cloud environment reports Node v24.24.0, linux/x64, AMD EPYC 9V74 80-Core Processor. No remote provider was called. The v3.0 artifact above is preserved; its graph ablation used unconditional expansion whereas v3.1 uses the production auto policy.
+
+### Frozen quality and safety
+
+| Vector strategy | Route | Recall@5 | MRR@5 | Primary hit@5 | Forbidden hits |
+|---|---|---:|---:|---:|---:|
+| Exact | FTS-only | 0.8212 | 0.8436 | 0.9124 | 0/12 |
+| Exact | Hybrid | 0.8358 | 0.8269 | 0.9270 | 0/12 |
+| Exact | Hybrid + graph (auto) | 0.8358 | 0.8269 | 0.9270 | 0/12 |
+| SQ8 | FTS-only | 0.8212 | 0.8436 | 0.9124 | 0/12 |
+| SQ8 | Hybrid | 0.8358 | 0.8269 | 0.9270 | 0/12 |
+| SQ8 | Hybrid + graph (auto) | 0.8358 | 0.8269 | 0.9270 | 0/12 |
+
+| Task slice | FTS recall / MRR | Hybrid recall / MRR | Auto-graph recall / MRR |
+|---|---:|---:|---:|
+| intent (92) | 0.8315 / 0.7670 | 0.8533 / 0.7476 | 0.8533 / 0.7476 |
+| cjk (10) | 0.7500 / 1.0000 | 0.7500 / 1.0000 | 0.7500 / 1.0000 |
+| code (10) | 1.0000 / 1.0000 | 1.0000 / 1.0000 | 1.0000 / 1.0000 |
+| supersedes (8) | 1.0000 / 1.0000 | 1.0000 / 1.0000 | 1.0000 / 1.0000 |
+| graph (12) | 0.5000 / 1.0000 | 0.5000 / 1.0000 | 0.5000 / 1.0000 |
+| negation (2) | 0.7500 / 1.0000 | 0.7500 / 1.0000 | 0.7500 / 1.0000 |
+| digits (3) | 1.0000 / 1.0000 | 1.0000 / 0.8333 | 1.0000 / 0.8333 |
+
+Hybrid and auto-graph now exceed FTS-only Recall@5 by 1.46 percentage points and improve primary-target hit rate. Both still trail FTS-only MRR@5 by 1.67 points; ranking improvements do not demonstrate universal superiority. The digits slice recovers v3.0 hybrid recall from 0.8333 to 1.0000, while its hybrid MRR remains 0.8333. Graph-task recall is 0.5000 for all three routes; auto expansion does not improve it over hybrid on this fixture. These are observed results on frozen labels, not promises for new queries.
+
+Production calibration filters vectors below the default 0.15 hash / 0.25 neural cosine floor before ranking; exact code/digit anchors favor the lexical route, weak cosine scores are attenuated, graph relations and depth are weighted, and narrow high-confidence lexical leads receive a bounded precedence adjustment. If all non-keyword candidates are absent, the lexical-only scoring is preserved. The `auto` graph policy skips expansion for strong lexical results without context intent (110/137 quality queries), expands 27/137; `off` never expands, `always` requests expansion whenever there are seeds. Threshold and graph mode may be overridden.
+
+The forced-vector merger guard kept 9 required-distinct pairs separate (false merges 0/9); exact duplicate controls passed 1/1. Across 137 queries, 137 retained identical IDs and order at all disclosure levels. Compact saved 74.47% and standard saved 21.12% of estimated result-array tokens against full. These are estimates, not provider bills.
+
+| Detail | Estimated tokens | Actual serialized bytes |
+|---|---:|---:|
+| compact | 62,000 | 247,213 |
+| standard | 191,525 | 761,246 |
+| full | 242,812 | 966,391 |
+
+### Exact versus SQ8 at realistic fixture scales
+
+Exact numbers below are retained from the completed initial strict combined run; the SQ8 column is a separate strict rerun after the native Int8 coarse-search optimization. The default exact search path was unchanged. Each strategy/scale uses a separate fresh process. The same fixed 30 queries run twice per route after three warm-ups. SQ8 prepares a complete sidecar before measuring queries, so warm-up costs are separately disclosed. Direct vector probes measure thresholded top-15 retrieval; end-to-end routes include ranking/hydration. The exact backend is reported by the actual adapter, not inferred from package installation.
+
+| Rows | Strategy / actual backend | Route | p50 ms | p95 ms | Recall@5 |
+|---:|---|---|---:|---:|---:|
+| 1,000 | Exact / native-exact | FTS-only | 1.122 | 2.093 | 0.8278 |
+| 1,000 | Exact / native-exact | Hybrid | 3.194 | 7.025 | 0.8278 |
+| 1,000 | Exact / native-exact | Hybrid + graph (auto) | 3.314 | 6.698 | 0.8278 |
+| 10,000 | Exact / native-exact | FTS-only | 1.282 | 13.004 | 0.8278 |
+| 10,000 | Exact / native-exact | Hybrid | 25.045 | 40.411 | 0.8278 |
+| 10,000 | Exact / native-exact | Hybrid + graph (auto) | 27.624 | 80.869 | 0.8278 |
+| 50,000 | Exact / native-exact | FTS-only | 1.513 | 63.667 | 0.8278 |
+| 50,000 | Exact / native-exact | Hybrid | 124.795 | 401.146 | 0.8278 |
+| 50,000 | Exact / native-exact | Hybrid + graph (auto) | 135.475 | 424.269 | 0.8278 |
+| 1,000 | SQ8 / sqlite-vec-int8 | FTS-only | 1.252 | 4.387 | 0.8278 |
+| 1,000 | SQ8 / sqlite-vec-int8 | Hybrid | 5.015 | 7.842 | 0.8278 |
+| 1,000 | SQ8 / sqlite-vec-int8 | Hybrid + graph (auto) | 5.823 | 11.751 | 0.8278 |
+| 10,000 | SQ8 / sqlite-vec-int8 | FTS-only | 2.422 | 14.762 | 0.8278 |
+| 10,000 | SQ8 / sqlite-vec-int8 | Hybrid | 38.765 | 59.399 | 0.8278 |
+| 10,000 | SQ8 / sqlite-vec-int8 | Hybrid + graph (auto) | 46.242 | 86.280 | 0.8278 |
+| 50,000 | SQ8 / sqlite-vec-int8 | FTS-only | 1.738 | 66.042 | 0.8278 |
+| 50,000 | SQ8 / sqlite-vec-int8 | Hybrid | 200.817 | 295.986 | 0.8278 |
+| 50,000 | SQ8 / sqlite-vec-int8 | Hybrid + graph (auto) | 185.487 | 359.053 | 0.8278 |
+
+| Rows | Strategy | Direct vector p50 / p95 ms | RSS baseline / seeded / sampled peak (MiB) | Sidecar warm-up ms | Float32 / SQ8 code bytes | SQLite allocated bytes |
+|---:|---|---:|---:|---:|---:|---:|
+| 1,000 | Exact | 1.468 / 1.689 | 57.96 / 92.48 / 95.10 | — | 1,536,000 / 0 | 4,968,448 |
+| 10,000 | Exact | 19.202 / 21.798 | 58.35 / 167.72 / 212.27 | — | 15,360,000 / 0 | 48,369,664 |
+| 50,000 | Exact | 119.212 / 379.379 | 58.03 / 515.25 / 559.63 | — | 76,800,000 / 0 | 240,918,528 |
+| 1,000 | SQ8 | 3.071 / 4.867 | 58.29 / 94.16 / 98.79 | 34.742 | 1,536,000 / 384,000 | 5,599,232 |
+| 10,000 | SQ8 | 40.192 / 54.918 | 58.34 / 168.06 / 226.18 | 404.863 | 15,360,000 / 3,840,000 | 54,460,416 |
+| 50,000 | SQ8 | 174.070 / 313.723 | 59.10 / 517.61 / 583.29 | 3132.457 | 76,800,000 / 19,200,000 | 271,360,000 |
+
+| Rows | Direct vector identical order / probes; preservation | FTS identical order / queries | Hybrid identical order / queries; preservation | Auto-graph identical order / queries; preservation |
+|---:|---:|---:|---:|---:|
+| 128 | 137/137; 1.0000 | 137/137 | 137/137; 1.0000 | 137/137; 1.0000 |
+| 1,000 | 30/30; 1.0000 | 30/30 | 30/30; 1.0000 | 30/30; 1.0000 |
+| 10,000 | 30/30; 1.0000 | 30/30 | 30/30; 1.0000 | 30/30; 1.0000 |
+| 50,000 | 30/30; 1.0000 | 30/30 | 30/30; 1.0000 | 30/30; 1.0000 |
+
+The initial JS coarse implementation performed thresholded vector probes with p95 of 6.998 / 107.095 / 494.932 ms at 1k / 10k / 50k rows. The final native Int8 coarse implementation uses a bounded, transaction-safe readiness cache; its actual backend and cache counters are captured in the new artifact. It keeps a JS fallback when the native extension cannot serve Int8. These runs are independent machine-specific measurements, not a controlled microbenchmark or a performance guarantee. At 50k rows, SQ8 reduced the measured direct-vector p95 from 379.379 ms to 313.723 ms and hybrid p95 from 401.146 ms to 295.986 ms; its direct-vector p50 rose from 119.212 ms to 174.070 ms and sampled peak RSS rose from 559.63 MiB to 583.29 MiB. At 1k and 10k rows exact retrieval was faster on both measured direct-vector percentiles.
+
+SQ8 code payload is one quarter of the Float32 vector payload, but SQ8 **retains** every authoritative Float32 vector and adds the sidecar. It therefore increases allocated database size in this fixture, not by claiming a fourfold database or whole-process RAM reduction. Reported RSS includes all Node/SQLite memory and reflects samples, not allocator-level peak. Approximate shortlist generation can change retrieval even though its shortlisted candidates are reranked with exact Float32 cosine. Backend and hardware differences can change timings; neither a speedup nor unchanged recall is guaranteed. SQ8 remains opt-in and exact remains the default.
+
+```sh
+npm ci
+npm run build
+node scripts/eval.mjs --scale 1000,10000,50000 --queries 30 --vector-mode both --strict
+```

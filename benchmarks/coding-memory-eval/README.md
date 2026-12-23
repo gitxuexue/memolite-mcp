@@ -21,7 +21,9 @@ The distractors are separately labeled generated notes about synthetic rendering
 
 - **FTS-only:** actual SQLite adapter and service with embedding return disabled and graph candidate expansion disabled.
 - **Hybrid:** same service, rows and rankings; lexical candidates plus 384-dimensional deterministic text-feature vectors, with graph expansion disabled.
-- **Hybrid + graph:** same underlying database and embedding provider, with real stored one/two-hop relations enabled.
+- **Hybrid + graph (auto):** same underlying database and embedding provider, with real stored one/two-hop relations eligible for expansion. In v3.1 the service skips graph expansion for strong lexical matches without graph intent, or when no applicable edges exist; explicit `always` remains available in normal product searches. The archived v3.0 run used unconditional expansion.
+
+In v3.1 the semantic route filters below a cosine floor (0.15 for deterministic hash features; 0.25 for neural providers by default), attenuates low-confidence vectors, and protects exact code/digit anchors. Graph contributions are attenuated by depth and relation type. The same frozen corpus and labels are used in both versions.
 
 The deterministic feature baseline uses FNV-1a hashing of normalized text features (word/symbol terms, CJK character n-grams and a disclosed small synonym inventory), signed buckets, count weighting and unit normalization. It has no answer keys, query IDs, learned embeddings or hidden remote API. Its results diagnose routing and ranking behavior, **not neural embedding accuracy**. The optional cached ONNX mode uses the actual local model and reports that mode explicitly; it does not download assets or contact a remote service.
 
@@ -48,10 +50,12 @@ npm ci
 npm run build
 node scripts/eval.mjs --quality-only --strict
 node scripts/eval.mjs --scale 1000,10000,50000 --queries 30 --strict
+# Independent exact and opt-in SQ8 processes with fully prepared sidecar
+node scripts/eval.mjs --scale 1000,10000,50000 --queries 30 --vector-mode both --strict
 # Optional actual ONNX, only when the default public model is already cached
 node scripts/eval.mjs --onnx --quality-only
 ```
 
-Quality output includes per-query miss IDs for examination, route-level and slice-level metrics, context comparison and all merge outcomes. Scale output includes aggregate route metrics, sample counts, RSS, insertion time and backend identity. Redirect stdout to a local JSON file to compare runs; no fixture, model cache or benchmark result is uploaded anywhere.
+Quality output includes per-query miss IDs for examination, route-level and slice-level metrics, context comparison and all merge outcomes. Scale output includes aggregate route metrics, sample counts, RSS, insertion time, backend identity, separate direct thresholded vector-search latency, and SQLite/Float32/sidecar bytes. Comparison reports the number of exactly identical ordered top-K lists and mean preservation of the exact candidates. SQ8 uses Int8 codes for approximate candidate generation and authoritative Float32 reranking; the sidecar adds storage, not a reduction of authoritative vector or total database bytes. SQ8 build/warm-up costs are measured separately. Redirect stdout to a local JSON file to compare runs; no fixture, model cache or benchmark result is uploaded anywhere.
 
 Tests: `npx vitest run benchmarks/coding-memory-eval/eval.test.mjs`. See [project license](../../LICENSE).

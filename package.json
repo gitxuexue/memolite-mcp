@@ -1,7 +1,7 @@
 {
   "name": "memolite-mcp",
-  "version": "3.0.0",
-  "description": "Federated local cognitive memory for coding agents: SQLite, hybrid graph search, MCP v2, lifecycle hooks and curated workbench.",
+  "version": "3.1.0",
+  "description": "Local cognitive memory for coding agents: federated SQLite, hybrid recall, SQ8, zero-generation hooks and live workbench.",
   "type": "module",
   "license": "MIT",
   "author": "gitxuexue",
@@ -44,7 +44,9 @@
     "CHANGELOG.md",
     "docs/README.zh-CN.md",
     "docs/architecture.md",
-    "docs/plugin-guide.md"
+    "docs/plugin-guide.md",
+    "docs/lifecycle.md",
+    "docs/registry-publishing.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -53,8 +55,8 @@
     "test:unit": "vitest run tests/unit",
     "check": "npm run lint && npm run typecheck && npm test",
     "prepack": "npm run build",
-    "lint": "biome check src tests ui scripts",
-    "format": "biome format --write src tests ui scripts",
+    "lint": "biome check src tests ui scripts examples benchmarks",
+    "format": "biome format --write src tests ui scripts examples benchmarks",
     "eval": "npm run build && node scripts/eval.mjs"
   },
   "dependencies": {
@@ -98,5 +100,6 @@
       "types": "./dist/adapters/mastra.d.ts",
       "import": "./dist/adapters/mastra.js"
     }
-  }
+  },
+  "mcpName": "io.github.gitxuexue/memolite-mcp"
 }

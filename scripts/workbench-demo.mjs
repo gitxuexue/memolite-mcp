@@ -226,6 +226,15 @@ const server = createServer(async (req, res) => {
 		"/ui/graph.js": "graph.js",
 		"/ui/curate.js": "curate.js",
 		"/ui/theme.js": "theme.js",
+		"/ui/pulse.js": "pulse.js",
+		"/ui/tokens.css": "tokens.css",
+		"/ui/layout.css": "layout.css",
+		"/ui/components.css": "components.css",
+		"/ui/views.css": "views.css",
+		"/ui/responsive.css": "responsive.css",
+		"/ui/curate.css": "curate.css",
+		"/ui/themes.css": "themes.css",
+		"/ui/pulse.css": "pulse.css",
 		"/ui/styles.css": "styles.css",
 	};
 	if (!names[u.pathname]) {

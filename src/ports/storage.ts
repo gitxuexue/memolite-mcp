@@ -34,6 +34,9 @@ export type StorageFilter = Filter & {
 	status?: MemoryStatus | "all";
 	query?: string;
 	induced_edges?: boolean;
+	min_similarity?: number;
+	/** Internal policy: read-only callers may use an existing index, never warm it. */
+	allow_index_writes?: boolean;
 };
 
 export const relations = ["supersedes", "contradicts", "relates_to", "fixed_by"] as const;
@@ -76,6 +79,14 @@ export interface MemoryContext {
 	timeline: StoredMemory[];
 }
 
+export interface Sq8Preparation {
+	enabled: boolean;
+	indexed: number;
+	missing: number;
+	processed: number;
+	status: "disabled" | "warming" | "ready" | "fallback";
+	reason?: string;
+}
 export interface VectorIndexPort {
 	readonly vectorBackend: "sqlite-vec" | "js";
 	semantic(
@@ -83,7 +94,9 @@ export interface VectorIndexPort {
 		model: string,
 		filter: StorageFilter,
 		limit?: number,
+		minCosine?: number,
 	): Array<{ id: string; similarity: number }>;
+	prepareSq8?(limit?: number, scope?: ConcreteScope | "all"): Sq8Preparation;
 	missingCount(model: string, filter?: StorageFilter): number;
 	missing(
 		model: string,
@@ -94,6 +107,7 @@ export interface VectorIndexPort {
 }
 
 export interface GraphStorePort {
+	hasEdges?(filter?: StorageFilter): boolean;
 	link(fromId: string, toId: string, relation: Relation): MemoryEdge;
 	unlink(fromId: string, toId: string, relation: Relation): boolean;
 	edges(ids?: string[], limit?: number, filter?: StorageFilter): MemoryEdge[];
@@ -150,10 +164,21 @@ export interface StoragePort extends VectorIndexPort, GraphStorePort {
 	sessions(limit?: number, scope?: ConcreteScope | "all"): Session[];
 	backup(path: string, scope?: ConcreteScope): Promise<unknown>;
 	dbSize(): number;
-	diagnostics(): {
+	changeVersion?(): string;
+	diagnostics(scope?: ConcreteScope | "all"): {
 		sqlite: { version: string };
 		fts5: { enabled: number };
 		schema_version: number;
 		vector_backend: "sqlite-vec" | "js";
+		vector_strategy?: "native-exact" | "js-exact" | "sq8" | "mixed";
+		native_backend?: "sqlite-vec" | "js";
+		sq8_enabled?: boolean;
+		sq8_status?: Sq8Preparation["status"];
+		sq8_indexed?: number;
+		sq8_missing?: number;
+		sq8_reason?: string | null;
+		sq8_coarse_backend?: "sqlite-vec-int8" | "js-int8" | "mixed" | null;
+		sq8_readiness_cache_hits?: number;
+		sq8_readiness_cache_entries?: number;
 	};
 }

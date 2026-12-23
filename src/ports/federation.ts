@@ -315,9 +315,28 @@ export class FederatedStorage implements StoragePort {
 		);
 	}
 
-	semantic(vector: Float32Array, model: string, filter: StorageFilter, limit = 30) {
+	semantic(
+		vector: Float32Array,
+		model: string,
+		filter: StorageFilter,
+		limit = 30,
+		minCosine?: number,
+	) {
 		const merged = this.sources(filter, true)
-			.flatMap((source) => source.storage.semantic(vector, model, source.filter, limit))
+			.flatMap((source) =>
+				source.storage.semantic(
+					vector,
+					model,
+					{
+						...source.filter,
+						allow_index_writes:
+							source.filter.allow_index_writes !== false &&
+							!(source.storage === this.global && this.readOnly),
+					},
+					limit,
+					minCosine,
+				),
+			)
 			.sort((a, b) => b.similarity - a.similarity || a.id.localeCompare(b.id));
 		return interleave([merged], limit, (hit) => hit.id);
 	}
@@ -476,6 +495,10 @@ export class FederatedStorage implements StoragePort {
 			.slice(0, limit);
 	}
 
+	hasEdges(filter: StorageFilter = {}) {
+		return this.sources(filter).some((source) => source.storage.hasEdges?.(source.filter) ?? true);
+	}
+
 	graphNeighbors(
 		ids: string[],
 		depth = 1,
@@ -537,12 +560,85 @@ export class FederatedStorage implements StoragePort {
 	dbSize(): number {
 		return this.project.dbSize() + (this.global?.dbSize() ?? 0);
 	}
-	diagnostics() {
+	prepareSq8(limit = 512, scope?: ConcreteScope | "all") {
+		const results: import("./storage.js").Sq8Preparation[] = this.sources({ scope }).map(
+			(source) => {
+				if (source.storage === this.global && this.readOnly) {
+					const d = source.storage.diagnostics(source.filter.scope);
+					return {
+						enabled: Boolean(d.sq8_enabled),
+						indexed: d.sq8_indexed ?? 0,
+						missing: d.sq8_missing ?? 0,
+						processed: 0,
+						status: d.sq8_enabled ? (d.sq8_missing === 0 ? "ready" : "fallback") : "disabled",
+						reason: "Shared global index is read-only; no warm-up performed",
+					};
+				}
+				return (
+					source.storage.prepareSq8?.(limit, source.filter.scope) ?? {
+						enabled: false,
+						indexed: 0,
+						missing: 0,
+						processed: 0,
+						status: "disabled",
+						reason: "Storage adapter does not implement SQ8",
+					}
+				);
+			},
+		);
+		const enabled = results.some((result) => result.enabled);
+		const status: "disabled" | "warming" | "ready" | "fallback" = !enabled
+			? "disabled"
+			: results.some((result) => result.status === "fallback")
+				? "fallback"
+				: results.some((result) => result.status === "warming")
+					? "warming"
+					: "ready";
 		return {
-			...this.project.diagnostics(),
+			enabled,
+			status,
+			indexed: results.reduce((sum, r) => sum + r.indexed, 0),
+			missing: results.reduce((sum, r) => sum + r.missing, 0),
+			processed: results.reduce((sum, r) => sum + r.processed, 0),
+			reason: results.find((r) => r.reason)?.reason,
+		};
+	}
+	changeVersion(): string {
+		return `${this.project.changeVersion?.() ?? "unsupported"}|${this.global?.changeVersion?.() ?? "none"}`;
+	}
+	diagnostics(scope?: ConcreteScope | "all") {
+		const project = this.project.diagnostics(scope);
+		const global = scope === "project" ? null : (this.global?.diagnostics("global") ?? null);
+		const status: "disabled" | "warming" | "ready" | "fallback" =
+			!global || global.sq8_status === "disabled"
+				? (project.sq8_status ?? "disabled")
+				: project.sq8_status === "fallback" || global.sq8_status === "fallback"
+					? "fallback"
+					: project.sq8_status === "warming" || global.sq8_status === "warming"
+						? "warming"
+						: "ready";
+		return {
+			...project,
+			sq8_enabled: Boolean(project.sq8_enabled || global?.sq8_enabled),
+			sq8_status: status,
+			sq8_indexed: (project.sq8_indexed ?? 0) + (global?.sq8_indexed ?? 0),
+			sq8_missing: (project.sq8_missing ?? 0) + (global?.sq8_missing ?? 0),
+			sq8_reason: project.sq8_reason ?? global?.sq8_reason ?? null,
+			sq8_coarse_backend:
+				global && project.sq8_coarse_backend !== global.sq8_coarse_backend
+					? ("mixed" as const)
+					: project.sq8_coarse_backend,
+			sq8_readiness_cache_hits:
+				(project.sq8_readiness_cache_hits ?? 0) + (global?.sq8_readiness_cache_hits ?? 0),
+			sq8_readiness_cache_entries:
+				(project.sq8_readiness_cache_entries ?? 0) + (global?.sq8_readiness_cache_entries ?? 0),
+			vector_strategy:
+				global && project.vector_strategy !== global.vector_strategy
+					? ("mixed" as const)
+					: project.vector_strategy,
 			federated: Boolean(this.global),
 			global_readonly: this.readOnly,
-			stores: { project: this.project.diagnostics(), global: this.global?.diagnostics() ?? null },
+			stores: { project, global },
 		};
 	}
 }

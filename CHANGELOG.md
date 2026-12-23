@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.0
+
+- Precision-aware hybrid ranking, cosine admission gates, depth/relation-aware graph evidence, and graph-query short circuits.
+- Optional SQ8 quantized candidate scan with exact Float32 rerank and explicit fallback/diagnostics; exact mode remains the default.
+- Extensible lifecycle adapter and tool allowlist; verified compatible native hook fixtures and generic protocol.
+- Real-time loopback workbench change signals across independent processes, graph pulse feedback, and modular CSS.
+- CLI and storage modules reorganized around stable public facades, explicit scoped vacuum maintenance.
+- Reproducible evaluation, public project comparison and manual MCP Registry publication readiness.
+
 ## 3.0.0
 
 - Transactional v3 migration; isolated project and shared global stores, global read-only mode, scoped backups, origin labels and lifecycle status.

@@ -99,6 +99,25 @@ describe("coding-memory evaluator on actual adapters", () => {
 		expect(output.disclosure.standard_saving_pct_vs_full).toBeGreaterThan(0);
 	});
 
+	it("prepares an actual opt-in SQ8 sidecar and reports measured vector probes", async () => {
+		const output = await runEvaluation({
+			queryCount: 8,
+			useSq8: true,
+			details: false,
+			repetitions: 1,
+		});
+		expect(output.requested_vector_strategy).toBe("sq8");
+		expect(output.actual_vector_strategy).toBe("sq8");
+		expect(output.sq8_warmup).toMatchObject({
+			status: "ready",
+			missing: 0,
+			indexed: memories.length,
+		});
+		expect(output.vector_storage.sq8_code_bytes * 4).toBe(output.vector_storage.float32_bytes);
+		expect(output.vector_probe.latency.samples).toBe(8);
+		expect(Object.keys(output.vector_probe.ordered_result_ids)).toHaveLength(8);
+	});
+
 	it("does not merge contradictory or separately scoped memories under forced similarity", async () => {
 		const core = await import("../../dist/index.js");
 		const result = await evaluateMerges(core);

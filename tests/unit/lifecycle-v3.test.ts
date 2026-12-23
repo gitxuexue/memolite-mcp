@@ -372,7 +372,7 @@ describe("native lifecycle configuration and narrow redaction exceptions", () =>
 				client: ["claude-code", "cursor"],
 				apply: false,
 			});
-			expect(preview.map((item) => item.status)).toEqual(["preview", "skipped"]);
+			expect(preview.map((item) => item.status)).toEqual(["preview", "not-detected"]);
 			expect((await readFile(path)).equals(previous)).toBe(true);
 			await expect(lstat(join(root, ".memolite"))).rejects.toMatchObject({ code: "ENOENT" });
 			const [applied] = await configureLifecycleHooks({ root, client: "claude-code", apply: true });

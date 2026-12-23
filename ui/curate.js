@@ -136,6 +136,7 @@ export function createCurator({ state, request, inspect, refresh, errorMessage }
 			el("small", "", `${category(m)} · ${text(m.scope, "project")} · ${date(m.updated_at)}`),
 			badges,
 		);
+		card.dataset.memoryId = idOf(m);
 		card.append(dot(category(m)), content);
 		card.addEventListener("click", () => inspect(idOf(m), m));
 		return card;

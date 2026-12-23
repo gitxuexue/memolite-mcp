@@ -9,6 +9,8 @@ import { buildServer } from "./server.js";
 import type { Hono } from "hono";
 import type { MemoryService } from "./engine/memory-service.js";
 import { redactText } from "./plugins/secret-redactor.js";
+import { LivePulse } from "./live-pulse.js";
+const feeds = new WeakMap<object, LivePulse>();
 
 export interface HttpOptions {
 	port?: number;
@@ -31,10 +33,12 @@ export function buildHttpApp(service: MemoryService, options: HttpOptions = {}) 
 		: undefined;
 	if (writeToken && writeToken.length < 16)
 		throw Error("Curate token must contain at least 16 characters");
+	const feed = new LivePulse(() => service.changeVersion());
 	const app = createMcpHonoApp({
 		host: "127.0.0.1",
 		maxRequestBodySize: 256 * 1024,
 	}) as unknown as Hono<{ Variables: { parsedBody: unknown } }>;
+	feeds.set(app, feed);
 	app.use("*", async (c, next) => {
 		const origin = c.req.header("Origin");
 		const host = c.req.header("Host");
@@ -56,6 +60,7 @@ export function buildHttpApp(service: MemoryService, options: HttpOptions = {}) 
 			write_token_required: !!writeToken,
 			write_authorized:
 				!!writeToken && equalSecret(c.req.header("Authorization") ?? "", `Bearer ${writeToken}`),
+			live_pulse: true,
 		}),
 	);
 	app.use("/api/*", async (c, next) => {
@@ -95,6 +100,23 @@ export function buildHttpApp(service: MemoryService, options: HttpOptions = {}) 
 			// JSON responses complete before return; GET is disallowed in stateless JSON-only mode below.
 			await server.close();
 		}
+	});
+	app.use("/api/*", async (c, next) => {
+		const write =
+			!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && c.req.path !== "/api/search";
+		await next();
+		if (write && c.res.status >= 200 && c.res.status < 300) feed.notifyHttp();
+	});
+	app.get("/api/events", (c) => {
+		const stream = feed.subscribe(c.req.raw.signal);
+		if (!stream) return c.json({ error: "Live pulse connection limit reached" }, 503);
+		return new Response(stream, {
+			headers: {
+				"Content-Type": "text/event-stream; charset=utf-8",
+				"Cache-Control": "no-store, no-transform",
+				"X-Accel-Buffering": "no",
+			},
+		});
 	});
 	app.get("/api/stats", (c) => c.json(service.stats()));
 	function filters(c: { req: { query: (key: string) => string | undefined } }, graph = false) {
@@ -164,6 +186,15 @@ export function buildHttpApp(service: MemoryService, options: HttpOptions = {}) 
 		"graph.js": "text/javascript; charset=utf-8",
 		"curate.js": "text/javascript; charset=utf-8",
 		"theme.js": "text/javascript; charset=utf-8",
+		"pulse.js": "text/javascript; charset=utf-8",
+		"tokens.css": "text/css; charset=utf-8",
+		"layout.css": "text/css; charset=utf-8",
+		"components.css": "text/css; charset=utf-8",
+		"views.css": "text/css; charset=utf-8",
+		"responsive.css": "text/css; charset=utf-8",
+		"curate.css": "text/css; charset=utf-8",
+		"themes.css": "text/css; charset=utf-8",
+		"pulse.css": "text/css; charset=utf-8",
 	};
 	function readAsset(file: string) {
 		return readFileSync(new URL(`../ui/${file}`, import.meta.url), "utf8");
@@ -209,9 +240,11 @@ export async function startHttp(service: MemoryService, options: HttpOptions = {
 	return {
 		address: `http://127.0.0.1:${address.port}`,
 		writeToken,
-		close: () =>
-			new Promise<void>((resolve, reject) =>
+		close: () => {
+			feeds.get(app)?.close();
+			return new Promise<void>((resolve, reject) =>
 				httpServer.close((error) => (error ? reject(error) : resolve())),
-			),
+			);
+		},
 	};
 }

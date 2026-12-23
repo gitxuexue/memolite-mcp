@@ -6,18 +6,20 @@ MemoLite separates local memory policy from storage, embedding runtimes, protoco
 flowchart TB
   Agent[Agent / MCP client] --> Transport[MCP stdio or loopback HTTP]
   AgentFramework[AI SDK / LangGraph / Mastra] --> Tools[Optional typed tool adapters]
-  Browser[Local workbench] --> API[Loopback JSON API]
+  Browser[Local workbench] --> API[Loopback JSON API + SSE]
   CLI[CLI / lifecycle / compile / sync] --> Core[MemoryService]
   Transport --> Core
   Tools --> Core
   API --> Core
+  Storage --> Live[Opaque SQLite change version]
+  Live --> API
   Core --> Privacy[Redaction / explicit lifecycle plugins]
   Core --> Rank[Bounded retrieval and disclosure]
   Core --> Storage[StoragePort]
   Core --> Embeddings[Embedder port]
   Storage --> SQLite[(Project SQLite / FTS5 / graph)]
   Storage --> Global[(Shared global SQLite)]
-  Storage --> Vectors[sqlite-vec scalar cosine or JS heap]
+  Storage --> Vectors[sqlite-vec cosine / JS heap / optional SQ8]
   Embeddings --> ONNX[Local ONNX worker]
   Embeddings --> Optional[Explicit embedding HTTP provider]
   SQLite --> Sync[Reviewed Markdown export / import]
@@ -42,7 +44,7 @@ The framework-independent public entry point exports `MemoryService`, `StoragePo
 
 SQLite is the source of truth. Schema v3 preserves v1/v2 rows, embeddings, revisions and relations while adding draft and trash state to existing titles, logical namespaces, confidence, validity windows, source anchors and graph/session metadata. The active uniqueness constraint scopes content by namespace, scope, category and lifecycle status. Optimistic revision checks prevent stale updates from silently overwriting another writer. Relations have explicit types: `supersedes`, `contradicts`, `relates_to`, and `fixed_by`. Foreign keys and transactions protect record/edge consistency.
 
-Vectors remain portable Float32LE BLOBs with a model identity and dimension. If the optional sqlite-vec extension loads, the database computes exact cosine distance in native SQL. This is **not** an approximate-nearest-neighbor index or a claimed sublinear scan. If the extension is unavailable, JS uses an aligned zero-copy Float32 view when possible and a bounded worst-first binary heap, with $O(N\log K)$ time and $O(K)$ candidate storage. Neither fallback nor optional acceleration changes the persistent schema.
+Vectors remain portable Float32LE BLOBs with a model identity and dimension. Optional SQ8 stores a signed byte per dimension, a scale and norm in an additional sidecar. The sidecar reduces coarse vector code bytes to one quarter, not total database size. A bounded shortlist of up to four times the final limit is reranked against authoritative Float32 vectors. Persistent triggers invalidate changed sources; incomplete or read-only-unavailable indexes fall back to exact search, not partial approximate recall. If the optional sqlite-vec extension loads, the database computes exact cosine distance in native SQL. This is **not** an approximate-nearest-neighbor index or a claimed sublinear scan. If the extension is unavailable, JS uses an aligned zero-copy Float32 view when possible and a bounded worst-first binary heap, with $O(N\log K)$ time and $O(K)$ candidate storage. Neither fallback nor optional acceleration changes the persistent schema.
 
 WAL supports concurrent readers and a single writer; it is not replication. A busy timeout bounds lock waits. Use the SQLite backup command rather than copying an active WAL database. Logical deletion is not forensic erasure; backups can retain deleted content. Database encryption is not built in.
 
@@ -52,7 +54,7 @@ The storage port can combine an isolated project repository and a shared global 
 
 Lifecycle capture runs synchronously without generation or embeddings. Session state records bounded hashed command identities and timestamps; failure followed by matching success creates a draft, while explicit remember prompts create active records. Drafts are invisible to ordinary recall until confirmation. Numeric and polarity contradictions produce proposed relationships only; confirmation and relationship writes are explicit. Soft deletion preserves revision history; restore and purge remain deliberate operations.
 
-The context compiler filters active project facts, bounds reference text, and updates only `MEMOLITE:CONTEXT` markers. Explicitly authorized project-local Claude Code hooks are installed after preview; other agents can invoke the generic event contract.
+The context compiler filters active project facts, bounds reference text, and updates only `MEMOLITE:CONTEXT` markers. Explicitly authorized project-local Claude Code and compatible Cursor hooks are installed after preview; other agents can invoke the generic event contract. See [lifecycle contracts](lifecycle.md).
 
 ## Hybrid recall
 
@@ -62,11 +64,22 @@ The context compiler filters active project facts, bounds reference text, and up
 4. Expand a bounded graph neighborhood, batch-hydrate candidates once, and filter expired, superseded, deleted and out-of-scope records by default.
 5. Rank with complementary reciprocal-rank evidence and bounded recency/importance effects. Standard/full responses expose score components; compact responses prioritize a small index.
 
-Let $r_i$ be the candidate's 1-based rank on route $i\in\{\mathrm{keyword},\mathrm{vector},\mathrm{graph}\}$. Unavailable routes have no weight, and active base weights $(0.5,0.4,0.1)$ are renormalized. Missing ranks contribute zero:
+Let $r_i$ be the candidate's 1-based rank on route $i\in\{\mathrm{keyword},\mathrm{vector},\mathrm{graph}\}$. Available routes are renormalized: precision/code/number queries use base weights $(0.72,0.23,0.05)$, balanced queries $(0.62,0.30,0.08)$. A single keyword-only route retains the v3 ranking curve ($k=60$); multi-route retrieval uses $k=20$. Similarities below the configured floor $t$ are discarded (default 0.25 for neural models, 0.15 for hash-feature baselines).
 
 $$
-R(m)=\sum_{i\,\mathrm{present}}\frac{w_i}{60+r_i(m)}
+C_v(s,t)=0.15+0.85\,\mathrm{clamp}\!\left(\frac{s-t}{1-t},0,1\right),\quad
+G(d,r)=0.45^{\max(0,d-1)} \cdot w_r
 $$
+
+Here $w_r$ is 1 for `fixed_by`, 0.85 for `relates_to`, 0.70 for `supersedes`, and 0.35 for `contradicts`; first-hop decay is 1. At the limiting threshold $t=1$, only cosine 1 is accepted and its confidence is 1. If a route is absent its contribution is zero. The fused score before metadata and precision guards is
+
+$$
+R(m)=\frac{w_k}{k+r_k(m)}+
+\frac{w_v C_v(s,t)}{k+r_v(m)}+
+\frac{w_g G(d,r)}{k+r_g(m)}.
+$$
+
+Exact-code and numeric lexical coverage adds a bounded soft multiplier only when a real lexical candidate matches. A bounded precedence rule protects a narrow, confident lexical lead. Automatic graph mode skips precision or sufficiently populated lexical queries without contextual intent, and checks for actual relevant edges; explicit `always` and `off` override that heuristic.
 
 For importance $I$, access count $a$, age $d$ in days, and confidence $c$, the implementation uses
 
@@ -76,10 +89,10 @@ D=0.65+0.35\,2^{-d/H}
 $$
 
 $$
-\mathrm{score}(m)=R(m)\,[1+0.08(I-3)]\, D\, c\, p(m).
+\mathrm{score}(m)=R(m)\,a_{lex}(m)\,[1+0.08(I-3)]\, D\, c\, p(m).
 $$
 
-The origin multiplier $p(m)$ is 1.08 for project-origin records and 1 otherwise. These are deterministic ranking heuristics, not probabilities of truth. The decay floor preserves older important knowledge; no age-based deletion occurs. Confidence is supplied metadata, not independently calibrated evidence. An ID tie-break makes equal-score ordering stable. For measurements, use the reproducible benchmark rather than assuming a latency from asymptotic complexity.
+The lexical factor $a_{lex}(m)$ is applied before any bounded precedence adjustment. The origin multiplier $p(m)$ is 1.08 for project-origin records and 1 otherwise. These are deterministic ranking heuristics, not probabilities of truth. The decay floor preserves older important knowledge; no age-based deletion occurs. Confidence is supplied metadata, not independently calibrated evidence. An ID tie-break makes equal-score ordering stable. For measurements, use the reproducible benchmark rather than assuming a latency from asymptotic complexity.
 
 ## Progressive disclosure
 
@@ -90,6 +103,10 @@ The origin multiplier $p(m)$ is 1.08 for project-origin records and 1 otherwise.
 | Detail | `memory_get` | Chosen records with a stricter output limit and truncation flags |
 
 `memory_search` also supports `detail: "standard"` and `detail: "full"` for callers that need more context. The budget counts UTF-8 bytes and model-independent estimated tokens, with a separate hard byte ceiling. Text truncation preserves Unicode and prefers semantic boundaries; item assembly is linear in the output count. It does not claim exact provider-specific token counts, cached-token savings, or billing; process-local aggregate savings reflect retrieval comparisons, not invoices.
+
+## Live change signals
+
+Built-in SQLite repositories expose bounded connection change counters for project and global storage, including commits from independent stdio processes. A same-origin server-sent event stream sends only an opaque change signal and timestamp, not record bodies. The client refreshes relevant views and highlights new graph nodes without taking control of a user's pending edit. This is an invalidation channel, not durable replication or event history. Custom storage adapters without a change-version observable do not provide live detection. The default workbench cannot mutate memory records; explicit SQ8 mode can maintain its local derived index.
 
 ## Embedding runtime
 
@@ -107,4 +124,4 @@ Git capture extracts only selected marked commit messages without an LLM. Markdo
 
 ## Distribution
 
-GitHub Release tarballs and source builds are the working distribution channel. `server.json` follows the official metadata schema with manual installation information; it does not claim a live npm package, official MCP Registry listing, or hosted remote. `smithery.yaml` describes a legacy local/source-built stdio configuration only. Do not publish a remote endpoint carrying private project memory as a substitute for local setup.
+GitHub Release tarballs and source builds are the working distribution channel. See [registry publication](registry-publishing.md) for the manual metadata and npm owner requirements. `server.json` follows the official metadata schema with manual installation information; it does not claim a live npm package, official MCP Registry listing, or hosted remote. `smithery.yaml` describes a legacy local/source-built stdio configuration only. Do not publish a remote endpoint carrying private project memory as a substitute for local setup.

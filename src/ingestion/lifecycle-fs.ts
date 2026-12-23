@@ -10,6 +10,8 @@ export type ProjectArtifact =
 	| ".memolite/CONTEXT.md"
 	| ".claude/settings.local.json"
 	| ".claude/.memolite-hooks.lock"
+	| ".cursor/hooks.json"
+	| ".cursor/.memolite-hooks.lock"
 	| "AGENTS.md"
 	| "CLAUDE.md";
 
@@ -20,6 +22,8 @@ const allowed = new Set<ProjectArtifact>([
 	".memolite/CONTEXT.md",
 	".claude/settings.local.json",
 	".claude/.memolite-hooks.lock",
+	".cursor/hooks.json",
+	".cursor/.memolite-hooks.lock",
 	"AGENTS.md",
 	"CLAUDE.md",
 ]);

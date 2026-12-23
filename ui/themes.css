@@ -1,0 +1,185 @@
+/* MemoLite themes */
+/* A separate, accessible light palette; all content remains local. */
+:root[data-theme="light"] {
+	color-scheme: light;
+	--bg: #eef3f5;
+	--sidebar: #f8fafb;
+	--panel: #fff;
+	--panel2: #f6f9fa;
+	--line: #ccd8df;
+	--text: #172e3d;
+	--muted: #415c6a;
+	--subtle: #566f7d;
+	--accent: #087c71;
+	--accent2: #285da5;
+	--warning: #855011;
+	--bad: #a42e47;
+	--shadow: 0 8px 28px #25475b0d;
+}
+[data-theme="light"] .nav-item:hover,
+[data-theme="light"] .button.ghost:hover {
+	background: #eaf1f4;
+}
+[data-theme="light"] .nav-item.selected {
+	background: #dcefea;
+	border-color: #a8d5ca;
+}
+[data-theme="light"] .local-card {
+	background: linear-gradient(145deg, #e5f3ef, #edf4f7);
+	border-color: #b5d4d3;
+}
+[data-theme="light"] .connection,
+[data-theme="light"] .badge {
+	background: #e1f2ed;
+	border-color: #a3d5c7;
+	color: #08685f;
+}
+[data-theme="light"] .connection.offline,
+[data-theme="light"] .banner {
+	background: #fff0f2;
+	border-color: #d797a4;
+	color: #98263e;
+}
+[data-theme="light"] .button {
+	background: #e3ebef;
+	border-color: #b4c8d4;
+	color: #193444;
+}
+[data-theme="light"] .button:hover {
+	background: #d4e2e8;
+}
+[data-theme="light"] .button.ghost {
+	background: transparent;
+	color: #3d5b6b;
+}
+[data-theme="light"] .button.primary {
+	background: #087c71;
+	border-color: #087c71;
+	color: white;
+}
+[data-theme="light"] .button.primary:hover {
+	background: #086b62;
+}
+[data-theme="light"] .button.danger {
+	background: #fff0f2;
+	color: #98263e;
+	border-color: #d797a4;
+}
+[data-theme="light"] .button.danger:hover {
+	background: #f8d9df;
+}
+[data-theme="light"] .metric {
+	background: linear-gradient(130deg, #fff, #f5f9fa);
+}
+[data-theme="light"] input,
+[data-theme="light"] select,
+[data-theme="light"] .editor-form textarea {
+	background: #fff;
+	color: #172e3d;
+	border-color: #b7cbd5;
+}
+[data-theme="light"] input::placeholder,
+[data-theme="light"] textarea::placeholder {
+	color: #617887;
+}
+[data-theme="light"] .graph-frame {
+	background-color: #f5f9fb;
+	background-image: radial-gradient(#a4bbc7aa 1px, transparent 1px);
+	border-color: #c4d5de;
+}
+[data-theme="light"] .graph-edge {
+	stroke: #7994a4;
+}
+[data-theme="light"] .graph-edge.conflict {
+	stroke: #a42e47;
+}
+[data-theme="light"] .graph-edge.supersedes {
+	stroke: #087c71;
+}
+[data-theme="light"] .graph-node text {
+	fill: #314d5c;
+	stroke: #f5f9fb;
+}
+[data-theme="light"] .graph-node:hover text,
+[data-theme="light"] .graph-node:focus text,
+[data-theme="light"] .graph-node.active text {
+	fill: #172e3d;
+}
+[data-theme="light"] .memory-button,
+[data-theme="light"] .result-placeholder {
+	background: #f7fafb;
+	border-color: #ccdae2;
+}
+[data-theme="light"] .memory-button:hover {
+	background: #e4f2ef;
+	border-color: #a1cdbf;
+}
+[data-theme="light"] .tag {
+	background: #eaf1f4;
+	border-color: #c6d6de;
+	color: #344f5d;
+}
+[data-theme="light"] .signal-bar,
+[data-theme="light"] .chart-track {
+	background: #dce7ec;
+}
+[data-theme="light"] .summary-strip {
+	background: #e4f2ee;
+	border-color: #b4d7d0;
+	color: #234f47;
+}
+[data-theme="light"] .notice {
+	background: #fff7e2;
+	border-color: #dfc78e;
+	color: #77521c;
+}
+[data-theme="light"] .replay-card {
+	background: radial-gradient(ellipse at top right, #dcefe8, #f5faf8 48%, #fff);
+}
+[data-theme="light"] .replay-header {
+	border-color: #bbd7cf;
+}
+[data-theme="light"] .replay-mini div {
+	background: #eef7f3;
+	border-color: #bedad1;
+}
+[data-theme="light"] dialog,
+[data-theme="light"] .inspector-header {
+	background: #fbfdfd;
+	border-color: #bdcfd8;
+}
+[data-theme="light"] dialog::backdrop {
+	background: #142e425e;
+}
+[data-theme="light"] .record-content {
+	background: #f3f8fa;
+	border-color: #ccdae2;
+}
+[data-theme="light"] .revision {
+	border-color: #c6d6de;
+}
+[data-theme="light"] .revision summary {
+	background: #e6eff3;
+}
+[data-theme="light"] .diff-line.removed {
+	color: #7d2440;
+	background: #f9d9df;
+}
+[data-theme="light"] .diff-line.added {
+	color: #18633c;
+	background: #d8f2e3;
+}
+[data-theme="light"] .hero-mark svg {
+	filter: brightness(0.6) saturate(1.4);
+}
+.theme-changing *,
+.theme-changing *::before,
+.theme-changing *::after {
+	transition: none !important;
+}
+[data-theme="light"] .graph-node circle:not(.halo),
+[data-theme="light"] .category-dot,
+[data-theme="light"] .legend i,
+[data-theme="light"] .chart-track i {
+	filter: brightness(0.63) saturate(1.3);
+}

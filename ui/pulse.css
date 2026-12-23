@@ -1,0 +1,115 @@
+/* Live pulse state is driven only by observed server events. */
+.pulse-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font-size: 11px;
+	font-weight: 600;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	padding: 7px 10px;
+	color: var(--muted);
+	white-space: nowrap;
+}
+.pulse-indicator {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--subtle);
+	flex: none;
+}
+.pulse-status[data-state="live"] {
+	background: #193a43;
+	border-color: #31545a;
+	color: var(--accent);
+}
+.pulse-status[data-state="live"] .pulse-indicator,
+.pulse-strip .pulse-indicator {
+	background: var(--accent);
+	box-shadow: 0 0 12px var(--accent);
+}
+.pulse-status[data-state="locked"] {
+	color: var(--warning);
+	border-color: var(--warning);
+}
+.pulse-strip {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	margin: 0 0 12px;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: var(--panel2);
+	padding: 10px 12px;
+	font-size: 11px;
+	color: var(--muted);
+}
+.pulse-small {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--accent);
+	font:
+		10px ui-monospace,
+		monospace;
+	letter-spacing: 0.4px;
+}
+.pulse-total {
+	margin-left: auto;
+	color: var(--accent);
+	white-space: nowrap;
+}
+.graph-node.recent-pulse .halo {
+	stroke: var(--accent);
+	stroke-width: 3;
+	opacity: 1;
+}
+.memory-button.recent-pulse {
+	border-color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.graph-node.recent-pulse .halo {
+		animation: pulse-ring 1.2s ease-out 2;
+	}
+	.memory-button.recent-pulse {
+		animation: pulse-card 1.2s ease-out 2;
+	}
+	@keyframes pulse-ring {
+		0% {
+			stroke-width: 2;
+			opacity: 0.9;
+		}
+		65% {
+			stroke-width: 9;
+			opacity: 0.25;
+		}
+		100% {
+			stroke-width: 2;
+			opacity: 1;
+		}
+	}
+	@keyframes pulse-card {
+		50% {
+			box-shadow: 0 0 18px #5eead43a;
+		}
+	}
+}
+:root[data-theme="light"] .pulse-status[data-state="live"] {
+	background: #e1f2ed;
+	border-color: #a3d5c7;
+	color: #08685f;
+}
+@media (max-width: 700px) {
+	.pulse-status {
+		font-size: 10px;
+		padding: 5px 7px;
+	}
+	.top-actions {
+		justify-content: flex-start;
+	}
+	.pulse-strip {
+		gap: 6px 8px;
+	}
+}

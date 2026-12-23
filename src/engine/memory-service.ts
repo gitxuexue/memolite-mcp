@@ -19,7 +19,7 @@ import { overlap } from "../utils/fts-sanitize.js";
 import { redactInput } from "../plugins/secret-redactor.js";
 import type { StoragePort, SessionInput } from "../ports/storage.js";
 import type { Embedder } from "./embedder.js";
-import { rankMemories } from "./ranking.js";
+import { rankMemories, lexicalIntent, semanticFloor, type GraphMode } from "./ranking.js";
 import {
 	budgeted,
 	estimatedTokens,
@@ -64,6 +64,11 @@ export interface MemoLitePlugin {
 	afterSearch?(summary: { count: number; mode: string }): void | Promise<void>;
 }
 
+export interface SearchDefaults {
+	minSemanticSimilarity?: number;
+	graphMode?: GraphMode;
+}
+
 export class MemoryService {
 	private disclosure = { searches: 0, estimated_tokens: 0, estimated_saved_tokens: 0 };
 	constructor(
@@ -72,7 +77,17 @@ export class MemoryService {
 		readonly path: string,
 		readonly mergeThreshold = 0.92,
 		private readonly plugins: MemoLitePlugin[] = [],
-	) {}
+		private readonly searchDefaults: SearchDefaults = {},
+	) {
+		const minimum = searchDefaults.minSemanticSimilarity;
+		if (minimum !== undefined && (!Number.isFinite(minimum) || minimum < 0 || minimum > 1))
+			throw new Error("Invalid minimum semantic similarity");
+		if (
+			searchDefaults.graphMode !== undefined &&
+			!["auto", "off", "always"].includes(searchDefaults.graphMode)
+		)
+			throw new Error("Invalid graph mode");
+	}
 
 	async store(raw: unknown) {
 		const initialHygiene = redactInput(raw);
@@ -194,27 +209,63 @@ export class MemoryService {
 	async search(raw: unknown) {
 		const hygiene = redactInput(raw);
 		const query = SearchSchema.parse(hygiene.value);
-		const keyword = this.storage.keyword(query.query, query, Math.min(60, query.limit * 3));
+		const intent = lexicalIntent(query.query);
+		const minimumSimilarity = semanticFloor(
+			this.embedder.diagnostics?.().provider,
+			this.embedder.model,
+			query.min_semantic_similarity ?? this.searchDefaults.minSemanticSimilarity,
+		);
+		const graphMode = query.graph_mode ?? this.searchDefaults.graphMode ?? "auto";
+		const candidateLimit = Math.min(60, query.limit * 3);
+		const keyword = this.storage.keyword(query.query, query, candidateLimit);
 		const vector = await this.embedder.embed(query.query);
+		// The storage adapter applies the threshold before top-k. Defensive filtering
+		// also protects the service if an injected custom adapter returns weak values.
 		const semantic = vector
-			? this.storage.semantic(vector, this.embedder.model, query, Math.min(60, query.limit * 3))
+			? this.storage
+					.semantic(vector, this.embedder.model, query, candidateLimit, minimumSimilarity)
+					.filter(
+						(hit) =>
+							Number.isFinite(hit.similarity) &&
+							hit.similarity >= minimumSimilarity &&
+							hit.similarity <= 1,
+					)
 			: [];
 		const seedIds = [...new Set([...keyword, ...semantic.map((hit) => hit.id)])];
-		// Graph traversal is opt-in through context or has a graph in this database. One bounded query, not N+1.
-		const graph = seedIds.length
-			? this.storage.graphNeighbors(seedIds.slice(0, 8), 2, 20, {
-					scope: query.scope,
-					origin: query.origin,
-					category: query.category,
-					namespace: query.namespace,
-					include_superseded: query.include_superseded,
-					include_expired: query.include_expired,
-					include_deleted: query.include_deleted,
-					include_drafts: query.include_drafts,
-					status: query.status,
-					deleted_only: query.deleted_only,
-				})
-			: [];
+		const graphFilter = {
+			scope: query.scope,
+			origin: query.origin,
+			category: query.category,
+			namespace: query.namespace,
+			include_superseded: query.include_superseded,
+			include_expired: query.include_expired,
+			include_deleted: query.include_deleted,
+			include_drafts: query.include_drafts,
+			status: query.status,
+			deleted_only: query.deleted_only,
+		};
+		// Auto expansion is for context requests or sparse lexical recall, not
+		// every precise identifier lookup. Explicit always/off override it.
+		let graphReason = "expanded";
+		if (graphMode === "off") graphReason = "off";
+		else if (!seedIds.length) graphReason = "no-seeds";
+		else if (
+			graphMode === "auto" &&
+			!intent.wantsGraph &&
+			(intent.precision || keyword.length >= query.limit)
+		)
+			graphReason = "auto-lexical";
+		else if (graphMode === "auto" && !(this.storage.hasEdges?.(graphFilter) ?? true))
+			graphReason = "no-edges";
+		const graphSeeds = [
+			...new Set([
+				...keyword.slice(0, 4),
+				...semantic.slice(0, 4).map((hit) => hit.id),
+				...seedIds,
+			]),
+		].slice(0, 8);
+		const graph =
+			graphReason === "expanded" ? this.storage.graphNeighbors(graphSeeds, 2, 20, graphFilter) : [];
 		const rows = this.storage
 			.getByIds([...seedIds, ...graph.map((hit) => hit.id)])
 			.filter((row) => visible(row, query));
@@ -224,6 +275,8 @@ export class MemoryService {
 			semantic,
 			graph.filter((hit) => byId.has(hit.id)),
 			byId,
+			Date.now(),
+			{ query: query.query, minSemanticSimilarity: minimumSimilarity, intent },
 		).slice(0, query.limit);
 		const full = hits.map((hit) => ({ ...hit, title: titleOf(hit) }));
 		const compact = full.map((hit) => ({
@@ -275,6 +328,16 @@ export class MemoryService {
 		return {
 			mode,
 			embedding_status: this.embedder.status,
+			retrieval: {
+				min_semantic_similarity: minimumSimilarity,
+				graph_mode: graphMode,
+				graph_attempted: graphReason === "expanded",
+				graph_reason: graphReason,
+				precision_profile: intent.precision ? "code-or-number" : "balanced",
+				keyword_candidates: keyword.length,
+				semantic_candidates: semantic.length,
+				graph_candidates: graph.length,
+			},
 			results: result.items,
 			warnings: hygiene.warnings,
 			token_budget: {
@@ -334,7 +397,7 @@ export class MemoryService {
 	confirmDraft(id: string, expectedRevision?: number) {
 		const parsed = RevisionSchema.parse({ id, expected_revision: expectedRevision });
 		const memory = this.storage.get(parsed.id);
-		if (!memory || memory.status !== "draft" || memory.deleted_at != null)
+		if (memory?.status !== "draft" || memory.deleted_at != null)
 			throw Error("Active draft not found");
 		return {
 			memory: this.storage.confirmDraft(parsed.id, parsed.expected_revision ?? memory.revision),
@@ -476,6 +539,11 @@ export class MemoryService {
 			.parse(value) as SessionInput;
 		return { session: this.storage.ensureSession(input), warnings };
 	}
+	/** Non-content revision stamp used by authenticated live-pulse listeners. */
+	changeVersion(): string {
+		return this.storage.changeVersion?.() ?? "unsupported";
+	}
+
 	stats() {
 		return {
 			...this.storage.stats(),

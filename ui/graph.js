@@ -249,7 +249,10 @@ export function renderGraph(state, inspect) {
 			r = dense ? 4 : 13 + Math.max(0, Math.min(5, finite(m.importance) ?? 3)) * 1.5;
 		const group = svg("g", {
 			transform: `translate(${point.x} ${point.y})`,
-			class: "graph-node" + (id === state.active ? " active" : ""),
+			class:
+				"graph-node" +
+				(id === state.active ? " active" : "") +
+				(state.pulseIds?.has(id) ? " recent-pulse" : ""),
 			tabindex: first ? 0 : -1,
 			role: "button",
 			"data-id": id,

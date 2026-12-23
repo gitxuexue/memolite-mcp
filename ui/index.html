@@ -63,6 +63,10 @@
 				<header class="topbar">
 					<div class="breadcrumbs">MemoLite <span>/</span> <span id="crumb">Overview</span></div>
 					<div class="top-actions">
+						<div id="pulse-status" class="pulse-status" data-state="waiting" role="status">
+							<span class="pulse-indicator" aria-hidden="true"></span
+							><span id="pulse-label">Live pulse connecting</span>
+						</div>
 						<label class="theme-switch"
 							><span class="sr-only">Appearance theme</span
 							><select id="theme-select" aria-label="Appearance theme">
@@ -190,6 +194,12 @@
 										+
 									</button>
 								</fieldset>
+							</div>
+							<div class="pulse-strip">
+								<span class="pulse-small"
+									><span class="pulse-indicator" aria-hidden="true"></span> LIVE PULSE</span
+								><span id="pulse-details" role="status">Waiting for observed database changes.</span
+								><span class="pulse-total"><b id="pulse-count">0</b> updates</span>
 							</div>
 							<div class="graph-frame" id="graph-frame">
 								<svg id="graph" viewBox="0 0 720 400" aria-labelledby="graph-svg-title">

@@ -33,6 +33,7 @@ import {
 } from "./graph.js";
 import { createCurator } from "./curate.js";
 import { initializeTheme } from "./theme.js";
+import { createPulse } from "./pulse.js";
 const state = {
 	stats: {},
 	capabilities: { writable: false, token_required: false },
@@ -50,6 +51,7 @@ const state = {
 	searchId: 0,
 	detailId: 0,
 	connected: false,
+	pulseIds: new Set(),
 };
 function objectCounts(value) {
 	if (Array.isArray(value))
@@ -150,6 +152,8 @@ function renderStats() {
 function renderMemoryButton(m, subtitle) {
 	const b = el("button", "memory-button");
 	b.type = "button";
+	b.dataset.memoryId = idOf(m);
+	if (state.pulseIds.has(idOf(m))) b.classList.add("recent-pulse");
 	const info = el("span", "");
 	info.style.minWidth = "0";
 	info.append(
@@ -589,7 +593,48 @@ async function inspect(id, fallback = {}) {
 		$("inspector-body").prepend(n);
 	}
 }
-async function refresh() {
+let pulseTimer, pulseClear;
+function rememberFocus() {
+	const active = document.activeElement;
+	if (!active || active === document.body) return null;
+	const node = active.closest?.(".graph-node");
+	const row = active.closest?.(".memory-button");
+	if (node?.dataset.id) return { node: node.dataset.id };
+	if (row?.dataset.memoryId) return { row: row.dataset.memoryId };
+	return null;
+}
+function restoreFocus(focus) {
+	if (!focus || document.activeElement !== document.body) return;
+	let target;
+	if (focus.node) {
+		target = [...document.querySelectorAll(".graph-node")].find((n) => n.dataset.id === focus.node);
+		if (target) {
+			for (const node of document.querySelectorAll(".graph-node[tabindex='0']"))
+				node.setAttribute("tabindex", "-1");
+			target.setAttribute("tabindex", "0");
+		}
+	} else if (focus.row)
+		target = [...document.querySelectorAll(".memory-button")].find(
+			(n) => n.dataset.memoryId === focus.row && !n.closest(".hidden"),
+		);
+	if (!target && focus.node) target = $("category-filter");
+	target?.focus({ preventScroll: true });
+}
+function schedulePulse() {
+	if (pulseTimer) return;
+	pulseTimer = setTimeout(async () => {
+		pulseTimer = undefined;
+		if ($("refresh").disabled) {
+			schedulePulse();
+			return;
+		}
+		await refresh({ live: true });
+	}, 45);
+}
+async function refresh({ live = false } = {}) {
+	const before = live
+		? new Map([...state.nodes, ...state.memories].map((m) => [idOf(m), m]))
+		: null;
 	const ticket = ++state.refreshId;
 	const graphTicket = ++state.graphId;
 	$("refresh").disabled = true;
@@ -623,10 +668,43 @@ async function refresh() {
 	const firstError = result.slice(0, 4).find((r) => r.status === "rejected");
 	status(stats.status === "fulfilled", firstError ? errorMessage(firstError.reason) : "");
 	curator.updateMode();
+	const focus = rememberFocus();
+	if (live && before && stats.status === "fulfilled") {
+		state.pulseIds = new Set(
+			[...state.nodes, ...state.memories]
+				.filter((m) => {
+					const previous = before.get(idOf(m));
+					return (
+						!previous ||
+						previous.updated_at !== m.updated_at ||
+						previous.revision !== m.revision ||
+						previous.status !== m.status ||
+						previous.superseded_by !== m.superseded_by ||
+						previous.deleted_at !== m.deleted_at
+					);
+				})
+				.slice(0, 64)
+				.map(idOf),
+		);
+		clearTimeout(pulseClear);
+		pulseClear = setTimeout(() => {
+			state.pulseIds.clear();
+			for (const element of document.querySelectorAll(".recent-pulse"))
+				element.classList.remove("recent-pulse");
+		}, 2400);
+	}
 	refreshGraphFilters(state);
 	renderStats();
 	renderMemories();
 	renderGraph(state, inspect);
+	restoreFocus(focus);
+	if (
+		live &&
+		state.view === "curate" &&
+		!$("inspector").open &&
+		!document.activeElement?.closest?.("#curate-list")
+	)
+		curator.load();
 }
 async function refreshGraph(reset = false) {
 	if (reset) state.graphPage.offset = 0;
@@ -668,7 +746,7 @@ document.querySelectorAll("[data-view]").forEach((button) => {
 	button.addEventListener("click", () => selectView(button.dataset.view));
 });
 window.addEventListener("hashchange", () => selectView(location.hash.slice(1)));
-$("refresh").addEventListener("click", refresh);
+$("refresh").addEventListener("click", () => refresh());
 $("error-retry").addEventListener("click", () => {
 	if ($("error-message").textContent.includes("Authorization")) $("auth-dialog").showModal();
 	else refresh();
@@ -710,6 +788,7 @@ $("auth-form").addEventListener("submit", (e) => {
 	$("auth-token").value = "";
 	$("auth-dialog").close();
 	refresh();
+	pulse.start();
 });
 $("close-inspector").addEventListener("click", () => $("inspector").close());
 $("inspector").addEventListener("click", (e) => {
@@ -760,9 +839,15 @@ $("copy-replay").addEventListener("click", async () => {
 	}
 });
 const curator = createCurator({ state, request, inspect, refresh, errorMessage });
+const pulse = createPulse({
+	getToken: () => state.token,
+	onChange: schedulePulse,
+	onReady: () => schedulePulse(),
+});
 initializeTheme();
 selectView(location.hash.slice(1));
 renderStats();
 renderMemories();
 renderGraph(state, inspect);
 refresh();
+pulse.start();
