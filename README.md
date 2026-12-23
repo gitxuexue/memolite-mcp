@@ -34,7 +34,7 @@ MemoLite stores durable architecture decisions, conventions, preferences and deb
 Node.js **22.12+**; Node 24 LTS recommended. [Download the public Release package](https://github.com/gitxuexue/memolite-mcp/releases) (npm Registry is not yet published). Install once, then use the short CLI:
 
 ```sh
-npm install -g https://github.com/gitxuexue/memolite-mcp/releases/download/v3.1.0/memolite-mcp-3.1.0.tgz
+npm install -g https://github.com/gitxuexue/memolite-mcp/releases/download/v3.1.1/memolite-mcp-3.1.1.tgz
 memolite doctor --no-embedding --db :memory:
 memolite init
 memolite ui --no-embedding
@@ -72,7 +72,7 @@ If your client cannot resolve the executable through PATH, use the absolute inst
 <summary>Run once without global installation</summary>
 
 ```sh
-npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v3.1.0/memolite-mcp-3.1.0.tgz memolite doctor --no-embedding --db :memory:
+npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v3.1.1/memolite-mcp-3.1.1.tgz memolite doctor --no-embedding --db :memory:
 ```
 
 Use a persistent installation if you want the lifecycle hooks to invoke the CLI later.

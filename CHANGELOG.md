@@ -1,6 +1,11 @@
 # Changelog
 
-## 3.1.0
+## 3.1.1
+
+- Use a standard macOS 15 Intel runner for the required macOS release check; preserve all test and packaging gates.
+- Align package and manual installation metadata with the release version.
+
+## 3.1.0 (candidate)
 
 - Precision-aware hybrid ranking, cosine admission gates, depth/relation-aware graph evidence, and graph-query short circuits.
 - Optional SQ8 quantized candidate scan with exact Float32 rerank and explicit fallback/diagnostics; exact mode remains the default.

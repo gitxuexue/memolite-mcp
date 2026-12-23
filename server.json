@@ -7,12 +7,12 @@
 		"url": "https://github.com/gitxuexue/memolite-mcp",
 		"source": "github"
 	},
-	"version": "3.1.0",
-	"websiteUrl": "https://github.com/gitxuexue/memolite-mcp/tree/v3.1.0#quick-start",
+	"version": "3.1.1",
+	"websiteUrl": "https://github.com/gitxuexue/memolite-mcp/tree/v3.1.1#quick-start",
 	"_meta": {
 		"io.modelcontextprotocol.registry/publisher-provided": {
 			"distribution": "manual",
-			"installation": "https://github.com/gitxuexue/memolite-mcp/releases/tag/v3.1.0",
+			"installation": "https://github.com/gitxuexue/memolite-mcp/releases/tag/v3.1.1",
 			"note": "GitHub release tarball or source build. No npm registry package or hosted remote is advertised."
 		}
 	}

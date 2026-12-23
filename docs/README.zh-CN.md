@@ -9,7 +9,7 @@ MemoLite 是本地优先的认知记忆 MCP 服务，把架构决策、项目惯
 Node.js 22.12+，推荐 Node 24 LTS。从 [GitHub Release](https://github.com/gitxuexue/memolite-mcp/releases) 一次安装（npm Registry 尚未发布），后续直接使用短命令：
 
 ```sh
-npm install -g https://github.com/gitxuexue/memolite-mcp/releases/download/v3.1.0/memolite-mcp-3.1.0.tgz
+npm install -g https://github.com/gitxuexue/memolite-mcp/releases/download/v3.1.1/memolite-mcp-3.1.1.tgz
 memolite doctor --no-embedding --db :memory:
 memolite init
 memolite ui --no-embedding

@@ -1,6 +1,6 @@
 {
   "name": "memolite-mcp",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "description": "Local cognitive memory for coding agents: federated SQLite, hybrid recall, SQ8, zero-generation hooks and live workbench.",
   "type": "module",
   "license": "MIT",
