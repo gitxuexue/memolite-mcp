@@ -1,6 +1,6 @@
 {
   "name": "memolite-mcp",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Local-first cognitive memory for coding agents: SQLite, hybrid search, knowledge graph, MCP v2 and a private workbench.",
   "type": "module",
   "license": "MIT",

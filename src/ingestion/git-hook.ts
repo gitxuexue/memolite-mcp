@@ -1,3 +1,4 @@
+import { sameDirectory } from "../utils/same-directory.js";
 import { execFile } from "node:child_process";
 import { lstat, mkdir, realpath, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join } from "node:path";
@@ -116,7 +117,8 @@ export async function installGitCaptureHook(options: GitHookOptions): Promise<Gi
 	try {
 		const check = await execute("git", ["rev-parse", "--show-toplevel"], commandOptions);
 		const detected = await realpath(check.stdout.trim());
-		if (detected !== root) throw new Error("Selected directory is not the repository root.");
+		if (!sameDirectory(detected, root))
+			throw new Error("Selected directory is not the repository root.");
 	} catch {
 		throw new Error("Selected directory must be the root of a local Git repository.");
 	}

@@ -1,9 +1,14 @@
 # Changelog
 
-## 2.0.1
+## 2.0.2
+
+- Compare actual canonical directories for Git capture and hook installation, including Windows short-path aliases.
+- First verified v2 release candidate after cross-platform portability fixes.
+
+## 2.0.1 (candidate)
 
 - Normalize text checkout line endings for Windows Biome validation and canonicalize temporary paths in macOS test fixtures.
-- First successful v2 release; previous v2.0.0 candidate tag is retained.
+- Previous v2.0.0 candidate tag is retained.
 
 ## 2.0.0 (candidate)
 

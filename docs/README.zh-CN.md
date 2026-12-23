@@ -9,8 +9,8 @@ MemoLite 是本地优先的认知记忆 MCP 服务，把架构决策、项目惯
 Node.js 22.12+，推荐 Node 24 LTS。当前从 GitHub Release 安装（尚未单独发布 npm Registry）：
 
 ```sh
-npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.1/memolite-mcp-2.0.1.tgz memolite-mcp doctor --no-embedding --db :memory:
-npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.1/memolite-mcp-2.0.1.tgz memolite init --interactive
+npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.2/memolite-mcp-2.0.2.tgz memolite-mcp doctor --no-embedding --db :memory:
+npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.2/memolite-mcp-2.0.2.tgz memolite init --interactive
 ```
 
 向导仅在明确选择并确认后写入客户端配置，默认预览，不覆盖冲突配置。适用客户端与手工配置见[英文快速开始](../README.md#quick-start)。
@@ -18,7 +18,7 @@ npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.
 ## 本地工作台
 
 ```sh
-npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.1/memolite-mcp-2.0.1.tgz memolite ui --no-embedding
+npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.2/memolite-mcp-2.0.2.tgz memolite ui --no-embedding
 ```
 
 访问 http://127.0.0.1:3777/ui/，探索知识图谱、版本历史与检索评分，检查披露成本估计和过期记录。仅绑定本机回环地址；界面 API 只读。

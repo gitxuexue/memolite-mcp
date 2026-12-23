@@ -4,6 +4,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { VERSION } from "./version.js";
+import { sameDirectory } from "./utils/same-directory.js";
 import type { MemoryService } from "./engine/memory-service.js";
 
 const help = [
@@ -146,7 +147,7 @@ async function readCommit(root: string, revision: string) {
 	if (revision !== "HEAD" && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(revision)) {
 		throw new Error("Capture requires HEAD or a full Git object ID.");
 	}
-	const cwd = realpathSync(root);
+	const cwd = realpathSync.native(root);
 	const env = Object.fromEntries(
 		Object.entries(process.env).filter(([key]) => !key.toUpperCase().startsWith("GIT_")),
 	);
@@ -169,8 +170,8 @@ async function readCommit(root: string, revision: string) {
 			throw new Error("Unable to read the selected Git project or commit.");
 		}
 	};
-	const top = realpathSync((await git(["rev-parse", "--show-toplevel"])).trim());
-	if (relative(top, cwd) !== "") throw new Error("Select the Git worktree root with --root.");
+	const top = realpathSync.native((await git(["rev-parse", "--show-toplevel"])).trim());
+	if (!sameDirectory(top, cwd)) throw new Error("Select the Git worktree root with --root.");
 	const sha = (
 		await git(["rev-parse", "--verify", "--end-of-options", `${revision}^{commit}`])
 	).trim();
