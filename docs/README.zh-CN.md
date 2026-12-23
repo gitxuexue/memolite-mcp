@@ -13,6 +13,13 @@ npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v3.
 npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v3.0.0/memolite-mcp-3.0.0.tgz memolite init --interactive
 ```
 
+长期使用 CLI 和原生 Hook 时，先执行一次全局安装，再使用简短的 `memolite` 命令：
+
+```sh
+npm install -g https://github.com/gitxuexue/memolite-mcp/releases/download/v3.0.0/memolite-mcp-3.0.0.tgz
+memolite doctor --no-embedding --db :memory:
+```
+
 向导仅在明确选择并确认后写入客户端配置，默认预览，不覆盖冲突配置。适用客户端与手工配置见[英文快速开始](../README.md#quick-start)。
 
 ## 本地工作台
@@ -37,6 +44,10 @@ npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v3.
 - 默认秘密脱敏；显式 Git commit 标记捕获（ADR、LESSON、PITFALL），规则文件初始化，项目知识 Markdown 同步与冲突保护。
 - MCP TypeScript SDK v2（stdio 与 Streamable HTTP）、独立 TypeScript 内核和可选 AI SDK、LangGraph、Mastra 工具适配。
 - 可选本地 Ollama 会话蒸馏需明确调用和指定预算，无后台自动 LLM 调用。
+
+## 可复现评测
+
+137 个独立编写的合成编程场景，128 条记忆及 32 条关系。FTS5 / 混合 / 混合+图谱 Recall@5 分别为 0.8212 / 0.8017 / 0.8066；紧凑披露相比完整披露减少 68.23% 估算上下文 Token（排名 ID 完全一致）；9 组否定与数字变化对抗样本零误合并。此数据集上 FTS 更强，不宣称混合检索普遍优于 FTS。[完整数据及复现方法](benchmark.md)。
 
 ## 双库与生命周期
 

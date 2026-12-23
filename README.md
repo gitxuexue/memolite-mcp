@@ -36,6 +36,13 @@ Node.js **22.12+**; Node 24 LTS recommended. Install from the [GitHub Release](h
 npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v3.0.0/memolite-mcp-3.0.0.tgz memolite-mcp doctor --no-embedding --db :memory:
 ```
 
+For daily CLI use and native hooks, install once (in your normal Node.js environment), then use the short command:
+
+```sh
+npm install -g https://github.com/gitxuexue/memolite-mcp/releases/download/v3.0.0/memolite-mcp-3.0.0.tgz
+memolite doctor --no-embedding --db :memory:
+```
+
 Then connect your coding agent. The default command uses **stdio**, not an interactive chat prompt:
 
 ```sh
@@ -162,6 +169,18 @@ score = (wlex / (60 + rlex) + wvec / (60 + rvec) + wgraph / (60 + rgraph))
 ```
 
 A mild project-origin preference (1.08×) favors local relevance. Missing routes contribute zero and available route weights are normalized. Graph expansion is bounded and explicitly linked. Superseded and expired records are excluded by default. The rank is not a probability or an assertion of truth. [Architecture and algorithms](docs/architecture.md) · [Benchmark methodology](docs/benchmark.md).
+
+## Measured, not guessed
+
+137 authored synthetic coding-memory queries, 128 curated records, and 32 explicit relations. Frozen v3 evaluation (deterministic feature vectors, not a trained embedding model):
+
+| Retrieval route | Recall@5 | MRR@5 |
+|---|---:|---:|
+| FTS5 | 0.8212 | 0.8436 |
+| Hybrid | 0.8017 | 0.7777 |
+| Hybrid + graph | 0.8066 | 0.7555 |
+
+Compact disclosure used 68.23% fewer estimated context tokens than full disclosure for the same ranked IDs; no forbidden historical record appeared in the 12 adversarial queries, and 0 of 9 negative/number-change pairs were falsely merged. FTS was stronger on this corpus; graph expansion is a trade-off, not a universal improvement. [Reproduce the evaluation](docs/benchmark.md) with `npm run eval`.
 
 ## Two layers of memory
 
