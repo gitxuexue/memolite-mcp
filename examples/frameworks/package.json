@@ -1,0 +1,15 @@
+{
+  "name": "memolite-framework-examples",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verify": "node --experimental-strip-types verify.ts",
+    "verify:service": "node --experimental-strip-types verify-service.ts"
+  },
+  "dependencies": {
+    "ai": "7.1.18",
+    "@langchain/core": "1.5.7",
+    "@langchain/langgraph": "1.8.2",
+    "@mastra/core": "1.91.0"
+  }
+}

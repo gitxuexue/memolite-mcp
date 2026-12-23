@@ -1,0 +1,11 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "formatter": { "enabled": true, "indentStyle": "tab", "lineWidth": 100 },
+  "linter": { "enabled": true, "rules": { "recommended": true,
+    "style": { "noNonNullAssertion": "off" },
+    "suspicious": { "noExplicitAny": "off" }
+  } },
+  "assist": { "enabled": false },
+  "files": { "includes": ["src/**", "tests/**", "ui/**", "scripts/**/*.mjs", "examples/**/*.ts", "!**/node_modules/**", "!**/dist/**"] },
+  "html": { "formatter": { "enabled": false } }
+}

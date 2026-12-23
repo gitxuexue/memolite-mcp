@@ -1,7 +1,7 @@
 {
   "name": "memolite-mcp",
-  "version": "0.1.0",
-  "description": "Give coding agents persistent project memory, with local SQLite hybrid search.",
+  "version": "2.0.0",
+  "description": "Local-first cognitive memory for coding agents: SQLite, hybrid search, knowledge graph, MCP v2 and a private workbench.",
   "type": "module",
   "license": "MIT",
   "author": "gitxuexue",
@@ -27,34 +27,73 @@
     "fts5"
   ],
   "bin": {
-    "memolite-mcp": "./dist/cli.js"
+    "memolite-mcp": "./dist/cli.js",
+    "memolite": "./dist/cli.js"
   },
   "files": [
     "dist",
+    "ui",
+    "skills",
+    "server.json",
+    "smithery.yaml",
     "README.md",
     "LICENSE",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "docs/README.zh-CN.md",
+    "docs/architecture.md",
+    "docs/plugin-guide.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && vitest run",
     "test:unit": "vitest run tests/unit",
-    "check": "npm run typecheck && npm test",
-    "prepack": "npm run build"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "prepack": "npm run build",
+    "lint": "biome check src tests ui scripts",
+    "format": "biome format --write src tests ui scripts"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.3",
+    "@hono/node-server": "2.1.13",
+    "@modelcontextprotocol/hono": "2.0.2",
+    "@modelcontextprotocol/server": "2.6.0",
     "better-sqlite3": "12.11.1",
+    "hono": "4.13.28",
     "zod": "4.6.7"
   },
   "optionalDependencies": {
-    "@huggingface/transformers": "4.3.2"
+    "@huggingface/transformers": "4.3.2",
+    "sqlite-vec": "0.1.9"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@modelcontextprotocol/client": "2.6.0",
     "@types/better-sqlite3": "7.6.13",
     "@types/node": "22.19.0",
     "typescript": "5.9.3",
-    "vitest": "3.2.7"
+    "vitest": "3.2.7",
+    "@modelcontextprotocol/sdk": "1.32.3"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./adapters": {
+      "types": "./dist/adapters/index.d.ts",
+      "import": "./dist/adapters/index.js"
+    },
+    "./adapters/ai-sdk": {
+      "types": "./dist/adapters/ai-sdk.d.ts",
+      "import": "./dist/adapters/ai-sdk.js"
+    },
+    "./adapters/langgraph": {
+      "types": "./dist/adapters/langgraph.d.ts",
+      "import": "./dist/adapters/langgraph.js"
+    },
+    "./adapters/mastra": {
+      "types": "./dist/adapters/mastra.d.ts",
+      "import": "./dist/adapters/mastra.js"
+    }
   }
 }

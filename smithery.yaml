@@ -1,0 +1,27 @@
+# Legacy Smithery stdio project descriptor (local/source-built only).
+# Not a hosted deployment or evidence of registry publication.
+# Run npm ci && npm run build before invoking the local command.
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    additionalProperties: false
+    properties:
+      dbPath:
+        type: string
+        description: Explicit local SQLite database path; defaults to the workspace.
+      noEmbedding:
+        type: boolean
+        default: true
+        description: Use keyword-only mode; avoids model downloads.
+  commandFunction: |-
+    (config) => ({
+      command: "node",
+      args: [
+        "dist/cli.js", "serve",
+        ...(config.dbPath ? ["--db", config.dbPath] : []),
+        ...(config.noEmbedding !== false ? ["--no-embedding"] : [])
+      ]
+    })
+  exampleConfig:
+    noEmbedding: true

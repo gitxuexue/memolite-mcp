@@ -1,0 +1,19 @@
+{
+	"$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+	"name": "io.github.gitxuexue/memolite-mcp",
+	"title": "MemoLite",
+	"description": "Local-first durable project memory, hybrid search, knowledge graph and privacy controls.",
+	"repository": {
+		"url": "https://github.com/gitxuexue/memolite-mcp",
+		"source": "github"
+	},
+	"version": "2.0.0",
+	"websiteUrl": "https://github.com/gitxuexue/memolite-mcp#quick-start",
+	"_meta": {
+		"io.modelcontextprotocol.registry/publisher-provided": {
+			"distribution": "manual",
+			"installation": "https://github.com/gitxuexue/memolite-mcp/releases",
+			"note": "GitHub release tarball or source build. No npm registry package or hosted remote is advertised."
+		}
+	}
+}

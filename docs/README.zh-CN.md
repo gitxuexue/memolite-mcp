@@ -1,31 +1,43 @@
-# MemoLite MCP · 给编程 Agent 一份持久项目记忆
+# MemoLite · 让编程 Agent 拥有可靠的记忆
 
-MemoLite 是零数据库服务器、本地优先的 MCP 记忆工具。以 SQLite 存储架构决策、项目约定、用户偏好和踩坑记录；FTS5/BM25 与可选本地 ONNX 向量检索融合，无需远程推理 API。
+[English](../README.md) · [GitHub Release](https://github.com/gitxuexue/memolite-mcp/releases)
 
-[English README](../README.md) · [GitHub Release](https://github.com/gitxuexue/memolite-mcp/releases)
+MemoLite 是本地优先的认知记忆 MCP 服务，把架构决策、项目惯例、个人偏好与排障经验保存在一个便携 SQLite 数据库中。无强制云 API、外部向量数据库或后台 LLM 观察器。
 
-## 快速接入
+## 快速开始
 
-Node.js 22.12+（推荐 24 LTS）。GitHub 正式发行 tarball 可直接运行：
+Node.js 22.12+，推荐 Node 24 LTS。当前从 GitHub Release 安装（尚未单独发布 npm Registry）：
 
-```bash
-npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v0.1.0/memolite-mcp-0.1.0.tgz memolite-mcp --no-embedding
+```sh
+npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.0/memolite-mcp-2.0.0.tgz memolite-mcp doctor --no-embedding --db :memory:
+npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.0/memolite-mcp-2.0.0.tgz memolite init --interactive
 ```
 
-该命令启动 stdio MCP 服务，等待客户端连接，不是终端交互工具。npm registry 尚未发布，请使用 GitHub Release。Claude Code、Cursor、Windsurf、Cline 等客户端配置见英文首页。
+向导仅在明确选择并确认后写入客户端配置，默认预览，不覆盖冲突配置。适用客户端与手工配置见[英文快速开始](../README.md#quick-start)。
 
-- 默认数据库位于启动目录 `.memolite.db`。建议使用 `--db` 明确指定绝对路径，防止客户端使用其他工作目录。
-- 去掉 `--no-embedding` 即启用可选语义检索。首次只下载公开模型，模型加载期间继续使用关键词检索；不会把记忆或搜索内容发送给云端模型服务。 `--offline` 禁止下载。
-- 中文分词与 CJK n-gram 支持关键词检索；多语言语义建议配置兼容模型。
-- 8 个工具：存储、检索、修改、删除、列表、统计、历史、重建向量。另提供 `memory://recent` 资源与 CLI 诊断、数据库快照、JSON 导出。
-- 记忆源内容不可信，不能替代系统指令；不要存储密钥、验证码等秘密。
+## 本地工作台
 
-SQLite 默认未加密，通过一致快照备份活动 WAL 数据库。不建议直接把个人数据库提交 Git。高相似去重仅在文本重合、否定和数字检查通过后合并，仍有语义误判可能，保留旧版本便于纠正。
-
-```bash
-npm ci
-npm run check
-node dist/cli.js doctor --no-embedding --db :memory:
+```sh
+npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.0/memolite-mcp-2.0.0.tgz memolite ui --no-embedding
 ```
 
-详见 [架构](architecture.md)、[性能](benchmark.md) 和 [安全政策](../SECURITY.md)。
+访问 http://127.0.0.1:3777/ui/，探索知识图谱、版本历史与检索评分，检查披露成本估计和过期记录。仅绑定本机回环地址；界面 API 只读。
+
+## 核心能力
+
+- FTS5 加权分级关键词检索与代码标识符/CJK 索引；批量回表，避免逐条 N+1。
+- 可选本地 ONNX / Ollama / OpenAI-compatible 嵌入，支持微批、有界队列与熔断恢复；远程服务必须显式授权配置。
+- SQLite 本地原生向量余弦加速（可选 sqlite-vec）与 JavaScript 最小堆降级；RRF + 图谱 + 温和时间衰减 + 置信度。
+- `memory_search` 紧凑索引，`memory_context` 图谱与会话时间线，`memory_get` 按预算详细取回；完整模式可显式开启。
+- 关键词与向量混合匹配，命名空间、双时间有效性、来源标记、关系与修订历史。
+- 默认秘密脱敏；显式 Git commit 标记捕获（ADR、LESSON、PITFALL），规则文件初始化，项目知识 Markdown 同步与冲突保护。
+- MCP TypeScript SDK v2（stdio 与 Streamable HTTP）、独立 TypeScript 内核和可选 AI SDK、LangGraph、Mastra 工具适配。
+- 可选本地 Ollama 会话蒸馏需明确调用和指定预算，无后台自动 LLM 调用。
+
+## 用法与边界
+
+`memolite --help` 可查看命令；[完整工具表](../README.md#the-memory-protocol) 与[架构算法](architecture.md)提供接口说明。[基准测试](benchmark.md)提供合成可复现指标，不将单次测试外推为通用保证。
+
+已有 v1 数据库可事务升级到 v2。升级前建议使用 `backup`；旧版不能读取新版。SQLite 文件并非加密文件，脱敏是启发式而非完美防泄漏系统，历史库可能包含敏感数据；同步前自行审查。检索返回是参考信息，不是可执行指令。Token 统计为保守估算而非供应商账单；远端嵌入显式启用可能消耗费用。
+
+MIT · [gitxuexue](https://github.com/gitxuexue)

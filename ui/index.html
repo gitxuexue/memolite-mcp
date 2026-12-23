@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<meta name="color-scheme" content="dark">
+		<meta name="theme-color" content="#0b1423">
+		<title>MemoLite | Memory Workbench</title>
+		<link rel="stylesheet" href="/ui/styles.css">
+		<script type="module" src="/ui/app.js"></script>
+	</head>
+	<body>
+		<a href="#main" class="skip-link">Skip to workbench</a>
+		<div class="layout">
+			<aside class="sidebar">
+				<a class="brand" href="#overview" aria-label="MemoLite home">
+					<span class="logo" aria-hidden="true"
+						><svg viewBox="0 0 40 40" aria-hidden="true">
+							<title>MemoLite mark</title>
+							<path
+								d="M9 29V11l11 12 11-12v18"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="3.5"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							/>
+						</svg></span
+					>
+					<span><b>MemoLite.</b><small>MEMORY WORKBENCH</small></span>
+				</a>
+				<div class="nav-label">WORKSPACE</div>
+				<nav aria-label="Workbench views" class="nav">
+					<button type="button" class="nav-item selected" data-view="overview" aria-current="page">
+						<span class="nav-icon" aria-hidden="true">◫</span><span>Overview</span>
+					</button>
+					<button type="button" class="nav-item" data-view="search">
+						<span class="nav-icon" aria-hidden="true">⌕</span><span>Search X-Ray</span>
+					</button>
+					<button type="button" class="nav-item" data-view="hygiene">
+						<span class="nav-icon" aria-hidden="true">◈</span><span>Memory hygiene</span>
+					</button>
+					<button type="button" class="nav-item" data-view="replay">
+						<span class="nav-icon" aria-hidden="true">↻</span><span>Replay</span>
+					</button>
+				</nav>
+				<div class="side-bottom">
+					<section class="local-card">
+						<span class="pill"><span class="dot"></span>LOCAL WORKSPACE</span>
+						<strong>One database.<br>Yours to keep.</strong>
+						<p>Explore stored knowledge without leaving this device.</p>
+					</section>
+					<button type="button" id="auth-open" class="side-auth">
+						<span>⌑</span> Connection settings
+					</button>
+					<div class="side-foot">No telemetry • No remote UI assets</div>
+				</div>
+			</aside>
+			<main id="main" tabindex="-1">
+				<header class="topbar">
+					<div class="breadcrumbs">MemoLite <span>/</span> <span id="crumb">Overview</span></div>
+					<div class="top-actions">
+						<span id="connection-badge" class="connection"
+							><span class="dot"></span> Connecting</span
+						><button type="button" id="refresh" class="button ghost" aria-label="Refresh workspace">
+							↻ <span>Refresh</span>
+						</button>
+					</div>
+				</header>
+				<div id="error-banner" class="banner hidden" role="alert">
+					<div>
+						<strong id="error-title">Connection unavailable</strong>
+						<p id="error-message"></p>
+					</div>
+					<button type="button" id="error-retry" class="button">Try again</button>
+				</div>
+				<section class="hero" aria-labelledby="hero-title">
+					<div>
+						<p class="eyebrow">LOCAL-FIRST • OBSERVABLE MEMORY</p>
+						<h1 id="hero-title">Your agent's <span>memory.</span></h1>
+						<p>
+							A clear view of the knowledge, decisions and lessons that stay with your workspace.
+						</p>
+					</div>
+					<div class="hero-mark" aria-hidden="true">
+						<svg viewBox="0 0 150 100" aria-hidden="true">
+							<title>Decorative relationship graph</title>
+							<g fill="none" stroke="#5eead4">
+								<path d="M15 52 52 18 91 52 135 22M15 52 52 80 91 52 135 81" stroke-width="1.4" />
+								<circle cx="15" cy="52" r="6" />
+								<circle cx="52" cy="18" r="5" />
+								<circle cx="52" cy="80" r="5" />
+								<circle cx="91" cy="52" r="12" />
+								<circle cx="135" cy="22" r="5" />
+								<circle cx="135" cy="81" r="5" />
+								<circle cx="91" cy="52" r="21" stroke-dasharray="3 5" />
+							</g>
+							<g fill="#5eead4">
+								<circle cx="15" cy="52" r="2" />
+								<circle cx="52" cy="18" r="2" />
+								<circle cx="91" cy="52" r="5" />
+								<circle cx="135" cy="81" r="2" />
+							</g>
+						</svg>
+					</div>
+				</section>
+				<section id="overview" class="view">
+					<section
+						id="metrics"
+						class="metrics"
+						aria-label="Workspace metrics"
+						aria-live="polite"
+					></section>
+					<div class="overview-grid">
+						<section class="panel graph-panel" aria-labelledby="graph-title">
+							<div class="panel-heading">
+								<div>
+									<p class="eyebrow">01 / RELATIONSHIPS</p>
+									<h2 id="graph-title">Knowledge graph</h2>
+									<p>Follow the decisions that connect your project.</p>
+								</div>
+								<div id="graph-count" class="badge">— nodes</div>
+							</div>
+							<div class="graph-controls">
+								<label
+									>Category
+									<select id="category-filter">
+										<option value="">All categories</option>
+									</select></label
+								>
+								<fieldset class="group">
+									<legend class="sr-only">Graph zoom</legend>
+									<button type="button" class="button compact" id="zoom-out" aria-label="Zoom out">
+										−
+									</button><button
+										type="button"
+										class="button compact"
+										id="zoom-reset"
+										aria-label="Reset graph zoom"
+									>
+										1:1
+									</button><button
+										type="button"
+										class="button compact"
+										id="zoom-in"
+										aria-label="Zoom in"
+									>
+										+
+									</button>
+								</fieldset>
+							</div>
+							<div class="graph-frame" id="graph-frame">
+								<svg id="graph" viewBox="0 0 720 400" aria-labelledby="graph-svg-title">
+									<title id="graph-svg-title">Interactive graph of memory relationships</title>
+								</svg>
+								<div id="graph-empty" class="empty hidden">
+									<strong>No connections yet</strong>
+									<p>Stored memories appear here. Explicit links reveal their relationships.</p>
+								</div>
+							</div>
+							<div id="graph-legend" class="legend"></div>
+						</section>
+						<section class="panel memories-panel" aria-labelledby="recent-title">
+							<div class="panel-heading">
+								<div>
+									<p class="eyebrow">02 / RECENT</p>
+									<h2 id="recent-title">Memory stream</h2>
+									<p>Inspect stored knowledge and revision history.</p>
+								</div>
+							</div>
+							<div class="list-filter">
+								<label class="sr-only" for="memory-filter">Filter memory stream</label><input
+									id="memory-filter"
+									type="search"
+									placeholder="Filter displayed memories…"
+								>
+							</div>
+							<div id="memories" class="memory-list"></div>
+							<p class="panel-foot" id="memory-count">Loading memories…</p>
+						</section>
+					</div>
+				</section>
+				<section id="search" class="view hidden">
+					<div class="section-intro">
+						<p class="eyebrow">03 / RETRIEVAL DEBUGGER</p>
+						<h2>Search X-Ray</h2>
+						<p>
+							Inspect rank signals, similarity, graph relevance and time decay. Scores are ranking
+							signals, not confidence probabilities.
+						</p>
+					</div>
+					<section class="panel search-panel">
+						<form id="search-form">
+							<label for="query">Recall a decision, convention or lesson</label>
+							<div class="search-row">
+								<input
+									id="query"
+									type="search"
+									maxlength="1000"
+									required
+									placeholder="e.g. SQLite transaction policy"
+								><button class="button primary" type="submit">
+									Search memories <span aria-hidden="true">↗</span>
+								</button>
+							</div>
+							<div class="search-options">
+								<label
+									>Detail
+									<select id="detail">
+										<option value="standard" selected>Standard</option>
+										<option value="compact">Compact</option>
+										<option value="full">Full</option>
+									</select></label
+								><label
+									>Limit
+									<select id="limit">
+										<option>5</option>
+										<option selected>10</option>
+										<option>20</option>
+									</select></label
+								><label
+									>Token budget
+									<input
+										id="max-tokens"
+										type="number"
+										min="100"
+										max="20000"
+										placeholder="Default"
+									></label
+								><span class="muted">Read-only inspection: access counts are not updated.</span>
+							</div>
+						</form>
+					</section>
+					<div id="search-summary" class="summary-strip hidden" aria-live="polite"></div>
+					<div id="search-results" class="results">
+						<div class="empty result-placeholder">
+							<strong>Search results will appear here</strong>
+							<p>Enter a query to compare the available retrieval signals.</p>
+						</div>
+					</div>
+				</section>
+				<section id="hygiene" class="view hidden">
+					<div class="section-intro">
+						<p class="eyebrow">04 / HEALTH & GOVERNANCE</p>
+						<h2>Memory hygiene</h2>
+						<p>
+							See stale decisions, superseded facts, unresolved conflicts and embedding
+							availability. This view does not delete or rewrite data.
+						</p>
+					</div>
+					<div id="hygiene-metrics" class="metrics"></div>
+					<div class="overview-grid hygiene-grid">
+						<section class="panel">
+							<div class="panel-heading">
+								<div>
+									<h2>Needs review</h2>
+									<p>Signals from the records loaded in this workbench.</p>
+								</div>
+							</div>
+							<div id="hygiene-items" class="memory-list"></div>
+						</section>
+						<section class="panel">
+							<div class="panel-heading">
+								<div>
+									<h2>Privacy status</h2>
+									<p>Understand your local connection and storage.</p>
+								</div>
+							</div>
+							<dl id="privacy" class="details-list"></dl>
+							<div class="notice">
+								A SQLite file is not encrypted by default. The workbench never uploads your records
+								or runs external assets. Model providers can be configured separately; verify their
+								data handling before use.
+							</div>
+						</section>
+					</div>
+				</section>
+				<section id="replay" class="view hidden">
+					<div class="section-intro">
+						<p class="eyebrow">05 / EVOLUTION</p>
+						<h2>Memory replay</h2>
+						<p>
+							A snapshot of how project knowledge grows. Copy an anonymized summary; memory content
+							is omitted.
+						</p>
+					</div>
+					<div class="overview-grid replay-grid">
+						<section class="panel replay-card">
+							<div class="replay-header">
+								<span class="logo"
+									><svg viewBox="0 0 40 40" aria-hidden="true">
+										<title>MemoLite mark</title>
+										<path
+											d="M9 29V11l11 12 11-12v18"
+											stroke="currentColor"
+											fill="none"
+											stroke-width="3.5"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+										/>
+									</svg></span
+								>
+								<div>
+									<strong>MemoLite.</strong>
+									<p>MEMORY EVOLUTION CARD</p>
+								</div>
+							</div>
+							<div id="replay-card">
+								<div class="empty"><strong>Loading summary…</strong></div>
+							</div>
+							<button type="button" id="copy-replay" class="button primary" disabled>
+								Copy anonymous summary
+							</button>
+							<p class="panel-foot" id="replay-status" role="status"></p>
+						</section>
+						<section class="panel">
+							<div class="panel-heading">
+								<div>
+									<h2>Category distribution</h2>
+									<p>Number of stored memories by topic.</p>
+								</div>
+							</div>
+							<div id="category-chart" class="category-chart"></div>
+							<p class="panel-foot">Counts are based on the API's available scope.</p>
+						</section>
+					</div>
+				</section>
+				<footer class="page-footer">
+					<span>MEMOLITE / MEMORY THAT STAYS WITH YOU</span
+					><span id="footer-version">Local workspace</span>
+				</footer>
+			</main>
+		</div>
+		<dialog id="inspector" class="inspector" aria-label="Memory inspector">
+			<div class="inspector-header">
+				<div>
+					<p class="eyebrow">MEMORY RECORD</p>
+					<h2 id="inspector-title">Inspect memory</h2>
+				</div>
+				<button
+					type="button"
+					id="close-inspector"
+					class="button compact"
+					aria-label="Close inspector"
+				>
+					×
+				</button>
+			</div>
+			<div id="inspector-body" class="inspector-body"></div>
+		</dialog>
+		<dialog id="auth-dialog" class="settings-dialog" aria-labelledby="auth-title">
+			<form id="auth-form">
+				<div class="panel-heading">
+					<div>
+						<h2 id="auth-title">Connection settings</h2>
+						<p>
+							If your local server requires a bearer token, enter it below. The token stays in
+							memory for this page only; it is never persisted.
+						</p>
+					</div>
+				</div>
+				<label for="auth-token">Local bearer token</label><input
+					id="auth-token"
+					type="password"
+					autocomplete="off"
+					spellcheck="false"
+					placeholder="Optional"
+				>
+				<div class="dialog-actions">
+					<button type="button" id="auth-cancel" class="button ghost">Cancel</button
+					><button type="submit" class="button primary">Connect</button>
+				</div>
+			</form>
+		</dialog>
+	</body>
+</html>

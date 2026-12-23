@@ -1,18 +1,41 @@
-export function normalize(v:Float32Array):Float32Array {
-  if(!v.length || v.some(x=>!Number.isFinite(x)))throw new Error('Invalid embedding');
-  let n=0;for(const x of v)n+=x*x;if(n===0)throw new Error('Zero embedding');
-  const scale=Math.sqrt(n);return Float32Array.from(v,x=>x/scale);
+/** Validate and normalize an embedding before storing it. */
+export function normalize(vector: Float32Array): Float32Array {
+	if (!vector.length || vector.some((value) => !Number.isFinite(value)))
+		throw new Error("Invalid embedding");
+	let squaredNorm = 0;
+	for (const value of vector) squaredNorm += value * value;
+	if (squaredNorm === 0) throw new Error("Zero embedding");
+	const norm = Math.sqrt(squaredNorm);
+	return Float32Array.from(vector, (value) => value / norm);
 }
-export function encode(v:Float32Array):Buffer {
-  const b=Buffer.alloc(v.length*4);v.forEach((x,i)=>b.writeFloatLE(x,i*4));return b;
+
+/** A portable little-endian Float32 SQLite BLOB. */
+export function encode(vector: Float32Array): Buffer {
+	const bytes = Buffer.alloc(vector.length * 4);
+	vector.forEach((value, index) => {
+		bytes.writeFloatLE(value, index * 4);
+	});
+	return bytes;
 }
-export function decode(b:Buffer):Float32Array {
-  if(!b.length||b.length%4!==0)throw new Error('Invalid vector blob');
-  const v=new Float32Array(b.length/4);for(let i=0;i<v.length;i++)v[i]=b.readFloatLE(i*4);return v;
+export function decode(bytes: Buffer): Float32Array {
+	if (!bytes.length || bytes.length % 4 !== 0) throw new Error("Invalid vector blob");
+	const vector = new Float32Array(bytes.length / 4);
+	for (let index = 0; index < vector.length; index++) vector[index] = bytes.readFloatLE(index * 4);
+	return vector;
 }
-export function cosine(a:Float32Array,b:Float32Array):number {
-  if(!a.length || a.length!==b.length) return -1;
-  let ab=0,aa=0,bb=0;
-  for(let i=0;i<a.length;i++){const x=a[i]!,y=b[i]!;ab+=x*y;aa+=x*x;bb+=y*y}
-  return aa&&bb&&Number.isFinite(ab)?Math.max(-1,Math.min(1,ab/Math.sqrt(aa*bb))):0;
+export function cosine(left: Float32Array, right: Float32Array): number {
+	if (!left.length || left.length !== right.length) return -1;
+	let dot = 0,
+		leftNorm = 0,
+		rightNorm = 0;
+	for (let index = 0; index < left.length; index++) {
+		const a = left[index]!,
+			b = right[index]!;
+		dot += a * b;
+		leftNorm += a * a;
+		rightNorm += b * b;
+	}
+	return leftNorm && rightNorm && Number.isFinite(dot)
+		? Math.max(-1, Math.min(1, dot / Math.sqrt(leftNorm * rightNorm)))
+		: 0;
 }

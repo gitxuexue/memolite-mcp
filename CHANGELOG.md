@@ -1,10 +1,14 @@
 # Changelog
 
-## 0.1.0 — initial preview
+## 2.0.0
 
-- SQLite WAL persistence, FTS5/BM25, local optional embeddings, hybrid RRF and conservative deduplication.
-- MCP store/search/update/delete/list/stats/history/reindex and recent resource.
-- Project isolation, multilingual retrieval, revision checks, model fallback, consistent SQLite backup, diagnostic and JSON export commands.
-- Cross-platform CI and installable GitHub release packaging.
+- Transactional v1→v2 storage migration, namespace and temporal metadata, session timeline and SQLite graph.
+- Ports and adapters; indexed tiered FTS, batch hydration, optional native exact vector acceleration and JS fallback.
+- Recoverable batched local embeddings, explicit optional HTTP embedding providers, and structured diagnostics.
+- MCP v2 stdio and stateless Streamable HTTP; progressive disclosure, graph tools, resources and prompts.
+- Deterministic secret hygiene, explicit commit and rule capture, Markdown sync, optional bounded local distillation.
+- Local visual workbench, setup wizard and optional AI SDK, LangGraph, Mastra adapters; readable formatted code.
 
-No hosted text inference, no database server, and no automatic npm registry publishing.
+## 0.1.0
+
+- Local WAL SQLite persistence, FTS5 and optional local embeddings, RRF, revisions, eight MCP tools, CLI backup/export/reindex.
