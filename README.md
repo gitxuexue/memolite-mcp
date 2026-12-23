@@ -31,13 +31,13 @@ MemoLite stores durable architecture decisions, conventions, preferences and deb
 Node.js **22.12+**; Node 24 LTS recommended. Install from the [GitHub Release](https://github.com/gitxuexue/memolite-mcp/releases). The npm registry is not published; this URL is the package download.
 
 ```sh
-npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.0/memolite-mcp-2.0.0.tgz memolite-mcp doctor --no-embedding --db :memory:
+npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.1/memolite-mcp-2.0.1.tgz memolite-mcp doctor --no-embedding --db :memory:
 ```
 
 Then connect your coding agent. The default command uses **stdio**, not an interactive chat prompt:
 
 ```sh
-claude mcp add --transport stdio memolite -- npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.0/memolite-mcp-2.0.0.tgz memolite-mcp --no-embedding
+claude mcp add --transport stdio memolite -- npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.1/memolite-mcp-2.0.1.tgz memolite-mcp --no-embedding
 ```
 
 <details>
@@ -46,8 +46,8 @@ claude mcp add --transport stdio memolite -- npx -y --package=https://github.com
 The safe setup wizard detects supported configuration locations. Preview first, then explicitly apply to selected clients:
 
 ```sh
-npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.0/memolite-mcp-2.0.0.tgz memolite init
-npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.0/memolite-mcp-2.0.0.tgz memolite init --interactive
+npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.1/memolite-mcp-2.0.1.tgz memolite init
+npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.1/memolite-mcp-2.0.1.tgz memolite init --interactive
 ```
 
 For a manually configured stdio client:
@@ -59,7 +59,7 @@ For a manually configured stdio client:
       "command": "npx",
       "args": [
         "-y",
-        "--package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.0/memolite-mcp-2.0.0.tgz",
+        "--package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.1/memolite-mcp-2.0.1.tgz",
         "memolite-mcp",
         "--no-embedding",
         "--db", "/absolute/path/to/project/.memolite.db"
@@ -93,7 +93,7 @@ Keyword-only starts without a model. Remove `--no-embedding` for local ONNX embe
 ## Local workbench
 
 ```sh
-npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.0/memolite-mcp-2.0.0.tgz memolite ui --no-embedding
+npx -y --package=https://github.com/gitxuexue/memolite-mcp/releases/download/v2.0.1/memolite-mcp-2.0.1.tgz memolite ui --no-embedding
 ```
 
 Open **http://127.0.0.1:3777/ui/**. The workbench binds loopback only, and its UI API is read-only. Explore the graph, inspect prior revisions, see ranked search factors, and review estimated context savings and memory hygiene. It does not expose a public network listener.

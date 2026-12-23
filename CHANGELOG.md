@@ -1,6 +1,11 @@
 # Changelog
 
-## 2.0.0
+## 2.0.1
+
+- Normalize text checkout line endings for Windows Biome validation and canonicalize temporary paths in macOS test fixtures.
+- First successful v2 release; previous v2.0.0 candidate tag is retained.
+
+## 2.0.0 (candidate)
 
 - Transactional v1→v2 storage migration, namespace and temporal metadata, session timeline and SQLite graph.
 - Ports and adapters; indexed tiered FTS, batch hydration, optional native exact vector acceleration and JS fallback.

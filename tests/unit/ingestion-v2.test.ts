@@ -5,7 +5,16 @@ import { Repository } from "../../src/db/repository.js";
 import { LocalEmbedder } from "../../src/engine/embedder.js";
 import { MemoryService } from "../../src/engine/memory-service.js";
 import { execFileSync } from "node:child_process";
-import { mkdir, lstat, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import {
+	mkdir,
+	lstat,
+	mkdtemp,
+	readFile,
+	realpath,
+	rm,
+	symlink,
+	writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -489,7 +498,7 @@ describe("explicit Git capture hook installation", () => {
 					.trimEnd()
 					.split("\n");
 				expect(args.slice(0, 3)).toEqual(["capture", "commit", "--root"]);
-				expect(args[3]).toBe(root);
+				expect(args[3]).toBe(await realpath(root));
 				expect(args.slice(4)).toEqual(["--apply", "--no-embedding"]);
 			}),
 	);

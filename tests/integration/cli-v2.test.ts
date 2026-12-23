@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -20,7 +27,7 @@ function json(root: string, args: string[], custom: Record<string, string> = {})
 	return JSON.parse(invoke(root, args, custom));
 }
 function fixture(): string {
-	return mkdtempSync(join(tmpdir(), "memolite-cli-v2-"));
+	return realpathSync(mkdtempSync(join(tmpdir(), "memolite-cli-v2-")));
 }
 
 describe("v2 CLI entrypoints", () => {

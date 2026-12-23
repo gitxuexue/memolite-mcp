@@ -3,6 +3,7 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
@@ -19,7 +20,7 @@ import { runInit } from "../src/ecosystem/init.js";
 
 const fixtures: string[] = [];
 function fixture() {
-	const root = mkdtempSync(join(tmpdir(), "memolite-init-test-"));
+	const root = realpathSync(mkdtempSync(join(tmpdir(), "memolite-init-test-")));
 	fixtures.push(root);
 	const home = join(root, "home");
 	const workspace = join(root, "project");
