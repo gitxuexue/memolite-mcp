@@ -1,0 +1,20 @@
+node_modules/
+dist/
+coverage/
+.npm-cache/
+*.tgz
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.env
+.env.*
+.memolite/
+*.pem
+*.key
+.DS_Store
+
+# SQLite ancillary files
+*.ses

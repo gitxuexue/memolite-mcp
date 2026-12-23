@@ -1,0 +1,60 @@
+{
+  "name": "memolite-mcp",
+  "version": "0.1.0",
+  "description": "Give coding agents persistent project memory, with local SQLite hybrid search.",
+  "type": "module",
+  "license": "MIT",
+  "author": "gitxuexue",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gitxuexue/memolite-mcp.git"
+  },
+  "homepage": "https://github.com/gitxuexue/memolite-mcp",
+  "bugs": {
+    "url": "https://github.com/gitxuexue/memolite-mcp/issues"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "keywords": [
+    "mcp",
+    "memory",
+    "sqlite",
+    "agents",
+    "local-first",
+    "coding-agent",
+    "hybrid-search",
+    "fts5"
+  ],
+  "bin": {
+    "memolite-mcp": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && vitest run",
+    "test:unit": "vitest run tests/unit",
+    "check": "npm run typecheck && npm test",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "better-sqlite3": "12.11.1",
+    "zod": "4.6.7"
+  },
+  "optionalDependencies": {
+    "@huggingface/transformers": "4.3.2"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "7.6.13",
+    "@types/node": "22.19.0",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}
