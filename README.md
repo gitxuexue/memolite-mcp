@@ -8,7 +8,7 @@
 [![MCP](https://img.shields.io/badge/MCP-SDK%20v2-7cc4ff)](https://modelcontextprotocol.io/)
 [![Node.js](https://img.shields.io/badge/node-%E2%89%A522.12-64748b)](package.json)
 
-**Give every coding agent a reliable memory. Project and shared memory. Local SQLite. No background LLM calls.**
+**MemoLite MCP gives coding agents reliable long-term memory: local project and shared SQLite, hybrid search, editable knowledge graph and no background LLM calls. 面向编程助手的本地优先 MCP 智能体长期记忆系统。**
 
 [Quick start](#quick-start) · [Workbench](#local-workbench) · [Tools](#the-memory-protocol) · [How it works](#how-it-works) · [简体中文](docs/README.zh-CN.md)
 
