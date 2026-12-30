@@ -64,7 +64,7 @@
     "@modelcontextprotocol/hono": "2.0.2",
     "@modelcontextprotocol/server": "2.6.0",
     "better-sqlite3": "12.11.1",
-    "hono": "4.13.28",
+    "hono": "5.0.6",
     "zod": "4.6.7"
   },
   "optionalDependencies": {
